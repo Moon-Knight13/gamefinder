@@ -10,6 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.db import queries
+from bot.utils.errors import make_error_id, send_safe_error
 from bot.utils.formatting import (
     extract_id_from_footer,
     get_guild_config,
@@ -117,14 +118,9 @@ class RosterView(discord.ui.View):
         self.db = db
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
-        log.exception("Roster error", exc_info=error)
-        try:
-            if interaction.response.is_done():
-                await interaction.followup.send(f"Roster error: {error}", ephemeral=True)
-            else:
-                await interaction.response.send_message(f"Roster error: {error}", ephemeral=True)
-        except discord.HTTPException:
-            pass
+        error_id = make_error_id()
+        log.exception("Roster error [%s]", error_id, exc_info=error)
+        await send_safe_error(interaction, error_id)
 
     @discord.ui.button(
         label="Join Roster", style=discord.ButtonStyle.green, custom_id="campaign:join", emoji="✅"
@@ -206,15 +202,9 @@ class CampaignsCog(commands.Cog):
         interaction: discord.Interaction,
         error: discord.app_commands.AppCommandError,
     ) -> None:
-        log.exception("Campaign command error", exc_info=error)
-        msg = f"Error: {error}"[:200]
-        try:
-            if interaction.response.is_done():
-                await interaction.followup.send(msg, ephemeral=True)
-            else:
-                await interaction.response.send_message(msg, ephemeral=True)
-        except discord.HTTPException:
-            pass
+        error_id = make_error_id()
+        log.exception("Campaign command error [%s]", error_id, exc_info=error)
+        await send_safe_error(interaction, error_id)
 
     @app_commands.command(name="campaign-create", description="Start a recurring campaign")
     @app_commands.describe(

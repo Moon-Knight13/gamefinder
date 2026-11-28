@@ -10,6 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.db import queries
+from bot.utils.errors import make_error_id, send_safe_error
 from bot.utils.formatting import (
     format_bar,
     ordinal,
@@ -267,10 +268,13 @@ class GamePostModal(discord.ui.Modal):
                         f"You marked this slot as available: {' '.join(batch)}\n"
                         f"RSVP above — open to everyone!"
                     )
-        except Exception as e:
-            log.exception("Failed to create game from modal")
+        except Exception:
+            error_id = make_error_id()
+            log.exception("Failed to create game from modal [%s]", error_id)
             with contextlib.suppress(Exception):
-                await interaction.followup.send(f"Error creating game: {e}", ephemeral=True)
+                await interaction.followup.send(
+                    f"Something went wrong. Reference: {error_id}", ephemeral=True
+                )
 
 
 class CombinedWindowsView(discord.ui.LayoutView):
@@ -296,14 +300,9 @@ class CombinedWindowsView(discord.ui.LayoutView):
         self.config = config
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
-        log.exception("Windows error", exc_info=error)
-        try:
-            if interaction.response.is_done():
-                await interaction.followup.send(f"Error: {error}", ephemeral=True)
-            else:
-                await interaction.response.send_message(f"Error: {error}", ephemeral=True)
-        except discord.HTTPException:
-            pass
+        error_id = make_error_id()
+        log.exception("Windows error [%s]", error_id, exc_info=error)
+        await send_safe_error(interaction, error_id)
 
     async def build(self) -> None:
         self.clear_items()
