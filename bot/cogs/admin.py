@@ -300,7 +300,7 @@ class AdminCog(commands.Cog):
         if games:
             game_lines = []
             for g in games[:3]:
-                counts = await queries.get_rsvp_counts(self.bot.db, g["id"])
+                counts = await queries.get_rsvp_counts(self.bot.db, interaction.guild_id, g["id"])
                 going = counts.get("going", 0)
                 game_lines.append(
                     f"• **{g['title']}** — {g['slot_date']} (✅ {going}/{g['player_cap']})"
@@ -357,19 +357,19 @@ class AdminCog(commands.Cog):
         mock_uid = 900001
         results = {"going": 0, "maybe": 0, "spectator": 0}
         for _ in range(going):
-            await queries.upsert_rsvp(self.bot.db, game_id, mock_uid, "going")
+            await queries.upsert_rsvp(self.bot.db, interaction.guild_id, game_id, mock_uid, "going")
             results["going"] += 1
             mock_uid += 1
         for _ in range(maybe):
-            await queries.upsert_rsvp(self.bot.db, game_id, mock_uid, "maybe")
+            await queries.upsert_rsvp(self.bot.db, interaction.guild_id, game_id, mock_uid, "maybe")
             results["maybe"] += 1
             mock_uid += 1
         for _ in range(spectators):
-            await queries.upsert_rsvp(self.bot.db, game_id, mock_uid, "spectator")
+            await queries.upsert_rsvp(self.bot.db, interaction.guild_id, game_id, mock_uid, "spectator")
             results["spectator"] += 1
             mock_uid += 1
 
-        counts = await queries.get_rsvp_counts(self.bot.db, game_id)
+        counts = await queries.get_rsvp_counts(self.bot.db, interaction.guild_id, game_id)
         total_going = counts.get("going", 0)
 
         # Update embed if we have message location
@@ -417,7 +417,7 @@ class AdminCog(commands.Cog):
                     f"({total_going}/{game['player_cap']} Going) — Event created!"
                 )
                 # DM real Going players with event link
-                rsvps = await queries.get_rsvps(self.bot.db, game_id)
+                rsvps = await queries.get_rsvps(self.bot.db, interaction.guild_id, game_id)
                 for r in rsvps:
                     if r["status"] == "going" and r["user_id"] < 900000:
                         try:
@@ -471,11 +471,11 @@ class AdminCog(commands.Cog):
         mock_uid = 900101
         added = 0
         for _ in range(count):
-            await queries.add_to_roster(self.bot.db, campaign_id, mock_uid)
+            await queries.add_to_roster(self.bot.db, interaction.guild_id, campaign_id, mock_uid)
             added += 1
             mock_uid += 1
 
-        roster = await queries.get_roster(self.bot.db, campaign_id)
+        roster = await queries.get_roster(self.bot.db, interaction.guild_id, campaign_id)
 
         # Update embed
         if campaign.get("message_id") and campaign.get("channel_id"):

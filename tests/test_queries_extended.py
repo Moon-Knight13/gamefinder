@@ -71,10 +71,10 @@ async def test_get_rsvps_returns_ordered(db):
         db, guild_id=1, creator_id=100, title="Test", description="",
         slot_date="2026-12-01", slot_block="evening", player_cap=5,
     )
-    await queries.upsert_rsvp(db, game_id, 200, "going")
-    await queries.upsert_rsvp(db, game_id, 201, "maybe")
-    await queries.upsert_rsvp(db, game_id, 202, "spectator")
-    rsvps = await queries.get_rsvps(db, game_id)
+    await queries.upsert_rsvp(db, 1, game_id, 200, "going")
+    await queries.upsert_rsvp(db, 1, game_id, 201, "maybe")
+    await queries.upsert_rsvp(db, 1, game_id, 202, "spectator")
+    rsvps = await queries.get_rsvps(db, 1, game_id)
     assert len(rsvps) == 3
     assert rsvps[0]["user_id"] == 200
 
@@ -207,7 +207,7 @@ async def test_delete_guild_data_with_campaigns(db):
     dm = await f.create_player()
     cid = await f.create_campaign(dm, session_count=4)
     p1 = await f.create_player()
-    await queries.add_to_roster(db, cid, p1.user_id)
+    await queries.add_to_roster(db, f.guild_id, cid, p1.user_id)
 
     await db.execute(
         "INSERT INTO sessions (campaign_id, session_number, date) VALUES (?, ?, ?)",
@@ -218,7 +218,7 @@ async def test_delete_guild_data_with_campaigns(db):
 
     campaigns = await queries.list_campaigns(db, f.guild_id)
     assert len(campaigns) == 0
-    roster = await queries.get_roster(db, cid)
+    roster = await queries.get_roster(db, f.guild_id, cid)
     assert len(roster) == 0
     sessions = await db.fetch_all("SELECT * FROM sessions WHERE campaign_id = ?", (cid,))
     assert len(sessions) == 0

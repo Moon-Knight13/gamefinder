@@ -540,7 +540,7 @@ class CampaignPostModal(discord.ui.Modal):
             player_max=max_players,
         )
 
-        await queries.add_to_roster(self.bot_ref.db, campaign_id, interaction.user.id)
+        await queries.add_to_roster(self.bot_ref.db, interaction.guild_id, campaign_id, interaction.user.id)
 
         config = await queries.get_guild_config(self.bot_ref.db, interaction.guild_id)
         if not config:

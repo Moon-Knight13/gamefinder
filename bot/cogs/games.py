@@ -190,8 +190,8 @@ class RSVPView(discord.ui.View):
             )
             return
 
-        await queries.upsert_rsvp(self.db, game_id, interaction.user.id, status)
-        counts = await queries.get_rsvp_counts(self.db, game_id)
+        await queries.upsert_rsvp(self.db, interaction.guild_id, game_id, interaction.user.id, status)
+        counts = await queries.get_rsvp_counts(self.db, interaction.guild_id, game_id)
 
         going = counts.get("going", 0)
 
@@ -226,7 +226,7 @@ class RSVPView(discord.ui.View):
                             f"({going}/{game['player_cap']} Going) — Event created!"
                         )
                     # DM each Going player with event link
-                    rsvps = await queries.get_rsvps(self.db, game_id)
+                    rsvps = await queries.get_rsvps(self.db, interaction.guild_id, game_id)
                     for r in rsvps:
                         if r["status"] == "going":
                             try:
@@ -404,7 +404,7 @@ class GamesCog(commands.Cog):
 
         lines = []
         for g in games:
-            counts = await queries.get_rsvp_counts(self.bot.db, g["id"])
+            counts = await queries.get_rsvp_counts(self.bot.db, interaction.guild_id, g["id"])
             going = counts.get("going", 0)
             maybe = counts.get("maybe", 0)
             from bot.utils.time_blocks import slot_to_discord_short
@@ -445,7 +445,7 @@ class GamesCog(commands.Cog):
             except discord.HTTPException:
                 log.warning("Failed to cancel Discord event for game #%d", game_id)
 
-        rsvps = await queries.get_rsvps(self.bot.db, game_id)
+        rsvps = await queries.get_rsvps(self.bot.db, interaction.guild_id, game_id)
         notify_ids = [r["user_id"] for r in rsvps if r["status"] in ("going", "maybe")]
 
         post_channel = await self._get_post_channel(interaction)
@@ -517,7 +517,7 @@ class GamesCog(commands.Cog):
 
         # Refresh game data
         game = await queries.get_game(self.bot.db, game_id, interaction.guild_id)
-        counts = await queries.get_rsvp_counts(self.bot.db, game_id)
+        counts = await queries.get_rsvp_counts(self.bot.db, interaction.guild_id, game_id)
 
         # Update original message if we have its location
         if game.get("message_id") and game.get("channel_id"):
@@ -551,7 +551,7 @@ class GamesCog(commands.Cog):
                 log.warning("Could not update original message for game #%d", game_id)
 
         # Notify RSVP'd users of changes
-        rsvps = await queries.get_rsvps(self.bot.db, game_id)
+        rsvps = await queries.get_rsvps(self.bot.db, interaction.guild_id, game_id)
         notify_ids = [r["user_id"] for r in rsvps if r["status"] in ("going", "maybe")]
         if notify_ids:
             changes = ", ".join(f"**{k}**" for k in updates)

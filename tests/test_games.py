@@ -29,10 +29,10 @@ async def test_rsvp_counts(db):
         slot_block="evening",
         player_cap=5,
     )
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=200, status="going")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=201, status="going")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=202, status="maybe")
-    counts = await queries.get_rsvp_counts(db, game_id=game_id)
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=200, status="going")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=201, status="going")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=202, status="maybe")
+    counts = await queries.get_rsvp_counts(db, guild_id=1, game_id=game_id)
     assert counts["going"] == 2
     assert counts["maybe"] == 1
     assert counts.get("not_going", 0) == 0
@@ -49,9 +49,9 @@ async def test_rsvp_upsert_changes_status(db):
         slot_block="evening",
         player_cap=5,
     )
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=200, status="going")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=200, status="not_going")
-    counts = await queries.get_rsvp_counts(db, game_id=game_id)
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=200, status="going")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=200, status="not_going")
+    counts = await queries.get_rsvp_counts(db, guild_id=1, game_id=game_id)
     assert counts.get("going", 0) == 0
     assert counts["not_going"] == 1
 
@@ -124,10 +124,10 @@ async def test_rsvp_spectator_and_waitlist(db):
         slot_block="evening",
         player_cap=5,
     )
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=200, status="spectator")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=201, status="waitlist")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=202, status="going")
-    counts = await queries.get_rsvp_counts(db, game_id=game_id)
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=200, status="spectator")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=201, status="waitlist")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=202, status="going")
+    counts = await queries.get_rsvp_counts(db, guild_id=1, game_id=game_id)
     assert counts["spectator"] == 1
     assert counts["waitlist"] == 1
     assert counts["going"] == 1
@@ -163,8 +163,8 @@ async def test_rsvp_quorum_triggers_full(db):
         player_cap=3,
     )
     for uid in [200, 201, 202]:
-        await queries.upsert_rsvp(db, game_id=game_id, user_id=uid, status="going")
-    counts = await queries.get_rsvp_counts(db, game_id=game_id)
+        await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=uid, status="going")
+    counts = await queries.get_rsvp_counts(db, guild_id=1, game_id=game_id)
     assert counts["going"] == 3
     game = await queries.get_game(db, game_id=game_id, guild_id=1)
     # Status change happens in the RSVP handler, not the query layer
@@ -183,13 +183,13 @@ async def test_mixed_rsvp_roles(db):
         slot_block="evening",
         player_cap=5,
     )
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=200, status="going")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=201, status="going")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=202, status="maybe")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=203, status="spectator")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=204, status="waitlist")
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=205, status="not_going")
-    counts = await queries.get_rsvp_counts(db, game_id=game_id)
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=200, status="going")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=201, status="going")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=202, status="maybe")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=203, status="spectator")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=204, status="waitlist")
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=205, status="not_going")
+    counts = await queries.get_rsvp_counts(db, guild_id=1, game_id=game_id)
     assert counts["going"] == 2
     assert counts["maybe"] == 1
     assert counts["spectator"] == 1
@@ -208,11 +208,11 @@ async def test_rsvp_change_going_to_waitlist(db):
         slot_block="evening",
         player_cap=5,
     )
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=200, status="going")
-    counts = await queries.get_rsvp_counts(db, game_id=game_id)
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=200, status="going")
+    counts = await queries.get_rsvp_counts(db, guild_id=1, game_id=game_id)
     assert counts["going"] == 1
-    await queries.upsert_rsvp(db, game_id=game_id, user_id=200, status="waitlist")
-    counts = await queries.get_rsvp_counts(db, game_id=game_id)
+    await queries.upsert_rsvp(db, guild_id=1, game_id=game_id, user_id=200, status="waitlist")
+    counts = await queries.get_rsvp_counts(db, guild_id=1, game_id=game_id)
     assert counts.get("going", 0) == 0
     assert counts["waitlist"] == 1
 
@@ -229,11 +229,11 @@ async def test_campaign_roster(db):
         session_count=8,
     )
     for uid in [200, 201, 202, 203]:
-        await queries.add_to_roster(db, campaign_id, uid)
-    roster = await queries.get_roster(db, campaign_id)
+        await queries.add_to_roster(db, guild_id=1, campaign_id=campaign_id, user_id=uid)
+    roster = await queries.get_roster(db, guild_id=1, campaign_id=campaign_id)
     assert len(roster) == 4
-    await queries.remove_from_roster(db, campaign_id, 201)
-    roster = await queries.get_roster(db, campaign_id)
+    await queries.remove_from_roster(db, guild_id=1, campaign_id=campaign_id, user_id=201)
+    roster = await queries.get_roster(db, guild_id=1, campaign_id=campaign_id)
     assert len(roster) == 3
     assert all(r["user_id"] != 201 for r in roster)
 

@@ -240,7 +240,14 @@ async def update_game(db: Database, game_id: int, guild_id: int, **kwargs: objec
 # --- RSVPs ---
 
 
-async def upsert_rsvp(db: Database, game_id: int, user_id: int, status: str) -> None:
+async def upsert_rsvp(
+    db: Database, guild_id: int, game_id: int, user_id: int, status: str
+) -> None:
+    game = await db.fetch_one(
+        "SELECT id FROM games WHERE id = ? AND guild_id = ?", (game_id, guild_id)
+    )
+    if not game:
+        return
     await ensure_user(db, user_id)
     await db.execute(
         """
@@ -253,18 +260,24 @@ async def upsert_rsvp(db: Database, game_id: int, user_id: int, status: str) -> 
     )
 
 
-async def get_rsvps(db: Database, game_id: int) -> list[dict]:
+async def get_rsvps(db: Database, guild_id: int, game_id: int) -> list[dict]:
     rows = await db.fetch_all(
-        "SELECT * FROM rsvps WHERE game_id = ? ORDER BY updated_at",
-        (game_id,),
+        "SELECT r.* FROM rsvps r"
+        " JOIN games g ON r.game_id = g.id"
+        " WHERE r.game_id = ? AND g.guild_id = ?"
+        " ORDER BY r.updated_at",
+        (game_id, guild_id),
     )
     return [dict(r) for r in rows]
 
 
-async def get_rsvp_counts(db: Database, game_id: int) -> dict[str, int]:
+async def get_rsvp_counts(db: Database, guild_id: int, game_id: int) -> dict[str, int]:
     rows = await db.fetch_all(
-        "SELECT status, COUNT(*) as count FROM rsvps WHERE game_id = ? GROUP BY status",
-        (game_id,),
+        "SELECT r.status, COUNT(*) as count FROM rsvps r"
+        " JOIN games g ON r.game_id = g.id"
+        " WHERE r.game_id = ? AND g.guild_id = ?"
+        " GROUP BY r.status",
+        (game_id, guild_id),
     )
     return {row["status"]: row["count"] for row in rows}
 
@@ -459,19 +472,22 @@ async def update_campaign(db: Database, campaign_id: int, guild_id: int, **kwarg
     await db.execute(f"UPDATE campaigns SET {sets} WHERE id = ? AND guild_id = ?", vals)
 
 
-async def add_to_roster(db: Database, campaign_id: int, user_id: int) -> bool:
-    """Add user to roster. Returns False if roster full."""
+async def add_to_roster(db: Database, guild_id: int, campaign_id: int, user_id: int) -> bool:
+    """Add user to roster. Returns False if roster full or campaign not in guild."""
+    row = await db.fetch_one(
+        "SELECT player_max FROM campaigns WHERE id = ? AND guild_id = ?",
+        (campaign_id, guild_id),
+    )
+    if not row:
+        return False
     await ensure_user(db, user_id)
-    # Check cap
-    row = await db.fetch_one("SELECT player_max FROM campaigns WHERE id = ?", (campaign_id,))
-    if row:
-        roster = await db.fetch_one(
-            "SELECT COUNT(*) as count FROM campaign_roster"
-            " WHERE campaign_id = ? AND status = 'active'",
-            (campaign_id,),
-        )
-        if roster and roster["count"] >= row["player_max"]:
-            return False
+    roster = await db.fetch_one(
+        "SELECT COUNT(*) as count FROM campaign_roster"
+        " WHERE campaign_id = ? AND status = 'active'",
+        (campaign_id,),
+    )
+    if roster and roster["count"] >= row["player_max"]:
+        return False
     await db.execute(
         "INSERT OR IGNORE INTO campaign_roster (campaign_id, user_id) VALUES (?, ?)",
         (campaign_id, user_id),
@@ -479,19 +495,24 @@ async def add_to_roster(db: Database, campaign_id: int, user_id: int) -> bool:
     return True
 
 
-async def remove_from_roster(db: Database, campaign_id: int, user_id: int) -> None:
+async def remove_from_roster(
+    db: Database, guild_id: int, campaign_id: int, user_id: int
+) -> None:
     await db.execute(
-        "UPDATE campaign_roster SET status = 'left' WHERE campaign_id = ? AND user_id = ?",
-        (campaign_id, user_id),
+        "UPDATE campaign_roster SET status = 'left'"
+        " WHERE campaign_id = ? AND user_id = ?"
+        " AND EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND guild_id = ?)",
+        (campaign_id, user_id, campaign_id, guild_id),
     )
 
 
-async def get_roster(db: Database, campaign_id: int) -> list[dict]:
+async def get_roster(db: Database, guild_id: int, campaign_id: int) -> list[dict]:
     rows = await db.fetch_all(
-        "SELECT * FROM campaign_roster"
-        " WHERE campaign_id = ? AND status = 'active'"
-        " ORDER BY joined_at",
-        (campaign_id,),
+        "SELECT cr.* FROM campaign_roster cr"
+        " JOIN campaigns c ON cr.campaign_id = c.id"
+        " WHERE cr.campaign_id = ? AND c.guild_id = ? AND cr.status = 'active'"
+        " ORDER BY cr.joined_at",
+        (campaign_id, guild_id),
     )
     return [dict(r) for r in rows]
 
