@@ -10,6 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from bot.cogs.settings import require_feature
 from bot.db import queries
 from bot.utils.time_blocks import date_range
 
@@ -199,6 +200,7 @@ class AdminCog(commands.Cog):
     @app_commands.command(name="widget", description="Post a live stats widget that auto-updates")
     @app_commands.default_permissions(manage_guild=True)
     @app_commands.describe(channel="Channel to post widget in (default: current)")
+    @require_feature("widget")
     async def widget(
         self,
         interaction: discord.Interaction,

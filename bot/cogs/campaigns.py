@@ -9,6 +9,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from bot.cogs.settings import require_feature
 from bot.db import queries
 from bot.utils.formatting import (
     extract_id_from_footer,
@@ -239,6 +240,7 @@ class CampaignsCog(commands.Cog):
             app_commands.Choice(name="Biweekly", value="biweekly"),
         ],
     )
+    @require_feature("campaigns")
     async def campaign_create(
         self,
         interaction: discord.Interaction,
@@ -339,6 +341,7 @@ class CampaignsCog(commands.Cog):
                 )
 
     @app_commands.command(name="campaigns", description="List active campaigns")
+    @require_feature("campaigns")
     async def campaigns_list(self, interaction: discord.Interaction) -> None:
         campaigns = await queries.list_campaigns(self.bot.db, interaction.guild_id)
         if not campaigns:
@@ -361,6 +364,7 @@ class CampaignsCog(commands.Cog):
 
     @app_commands.command(name="campaign-status", description="View campaign details and roster")
     @app_commands.describe(campaign_id="Campaign ID number")
+    @require_feature("campaigns")
     async def campaign_status(self, interaction: discord.Interaction, campaign_id: int) -> None:
         campaign = await queries.get_campaign(self.bot.db, campaign_id, interaction.guild_id)
         if not campaign:
@@ -387,6 +391,7 @@ class CampaignsCog(commands.Cog):
 
     @app_commands.command(name="campaign-end", description="End a campaign you created")
     @app_commands.describe(campaign_id="Campaign ID number")
+    @require_feature("campaigns")
     async def campaign_end(self, interaction: discord.Interaction, campaign_id: int) -> None:
         campaign = await queries.get_campaign(self.bot.db, campaign_id, interaction.guild_id)
         if not campaign:
@@ -424,6 +429,7 @@ class CampaignsCog(commands.Cog):
         name="session-complete", description="Mark a campaign session as completed"
     )
     @app_commands.describe(campaign_id="Campaign ID number")
+    @require_feature("campaigns")
     async def session_complete(self, interaction: discord.Interaction, campaign_id: int) -> None:
         campaign = await queries.get_campaign(self.bot.db, campaign_id, interaction.guild_id)
         if not campaign:
@@ -492,6 +498,7 @@ class CampaignsCog(commands.Cog):
 
     @app_commands.command(name="campaign-pause", description="Pause/resume a campaign")
     @app_commands.describe(campaign_id="Campaign ID number")
+    @require_feature("campaigns")
     async def campaign_pause(self, interaction: discord.Interaction, campaign_id: int) -> None:
         campaign = await queries.get_campaign(self.bot.db, campaign_id, interaction.guild_id)
         if not campaign:

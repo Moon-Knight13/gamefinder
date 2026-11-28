@@ -9,6 +9,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from bot.cogs.settings import require_feature
 from bot.db import queries
 from bot.utils.formatting import (
     format_bar,
@@ -753,6 +754,7 @@ class WindowsCog(commands.Cog):
     @app_commands.describe(
         min="Minimum available players to show (overrides server default)",
     )
+    @require_feature("availability")
     async def windows(
         self,
         interaction: discord.Interaction,
@@ -808,6 +810,7 @@ class WindowsCog(commands.Cog):
             app_commands.Choice(name="Evening", value="evening"),
         ]
     )
+    @require_feature("availability")
     async def whofree(
         self,
         interaction: discord.Interaction,

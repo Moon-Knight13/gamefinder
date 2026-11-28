@@ -9,6 +9,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from bot.cogs.settings import require_feature
 from bot.db import queries
 from bot.utils.formatting import (
     extract_id_from_footer,
@@ -291,6 +292,7 @@ class GamesCog(commands.Cog):
             app_commands.Choice(name="Evening", value="evening"),
         ]
     )
+    @require_feature("games")
     async def game_create(
         self,
         interaction: discord.Interaction,
@@ -384,6 +386,7 @@ class GamesCog(commands.Cog):
             app_commands.Choice(name="All", value="all"),
         ]
     )
+    @require_feature("games")
     async def games_list(
         self,
         interaction: discord.Interaction,
@@ -422,6 +425,7 @@ class GamesCog(commands.Cog):
 
     @app_commands.command(name="game-cancel", description="Cancel a game you created")
     @app_commands.describe(game_id="Game ID number")
+    @require_feature("games")
     async def game_cancel(self, interaction: discord.Interaction, game_id: int) -> None:
         game = await queries.get_game(self.bot.db, game_id, interaction.guild_id)
         if not game:
@@ -471,6 +475,7 @@ class GamesCog(commands.Cog):
             app_commands.Choice(name="Evening", value="evening"),
         ]
     )
+    @require_feature("games")
     async def game_edit(
         self,
         interaction: discord.Interaction,
