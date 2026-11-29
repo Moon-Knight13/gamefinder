@@ -62,6 +62,8 @@ async def _purge_stale_availability(bot: GameFinder) -> None:
 
     for guild in bot.guilds:
         try:
+            if not await queries.is_feature_enabled(bot.db, guild.id, "availability"):
+                continue
             config = await queries.get_guild_config(bot.db, guild.id)
             if not config:
                 continue
@@ -81,6 +83,8 @@ async def _game_reminders(bot: GameFinder) -> None:
 
     for guild in bot.guilds:
         try:
+            if not await queries.is_feature_enabled(bot.db, guild.id, "reminders"):
+                continue
             games = await queries.list_games(bot.db, guild.id, status="open")
             full_games = await queries.list_games(bot.db, guild.id, status="full")
             all_games = games + full_games
@@ -118,6 +122,8 @@ async def _game_day_pings(bot: GameFinder) -> None:
 
     for guild in bot.guilds:
         try:
+            if not await queries.is_feature_enabled(bot.db, guild.id, "game_day_pings"):
+                continue
             config = await queries.get_guild_config(bot.db, guild.id)
             if not config:
                 continue
@@ -160,6 +166,8 @@ async def _update_widgets(bot: GameFinder) -> None:
 
     for guild in bot.guilds:
         try:
+            if not await queries.is_feature_enabled(bot.db, guild.id, "widget"):
+                continue
             config = await queries.get_guild_config(bot.db, guild.id)
             if not config or not config.get("widget_message_id"):
                 continue
