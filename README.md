@@ -54,6 +54,12 @@ experience — no web links, no external tools, everything inside Discord.
 - **Consistency detection** — identifies players reliably free for the same weekly slot
 - **Lifecycle** — active, paused, completed states with auto-complete at session count
 
+### Per-Guild Modularity
+- **Feature toggles** — admins enable/disable 8 features per server: availability, games, campaigns, widget, reminders, game_day_pings, auto_events, player_pings
+- **`@require_feature` gate** — disabled features return a friendly message pointing to `/gf-config`, not an error
+- **DM preferences** — per-server defaults for player cap, session count, min/max players, cadence
+- **All features on by default** — zero config needed; servers opt out of what they don't want
+
 ### Server Admin
 - **One-command setup** — `/setup` configures scheduling channel, timezone, block hours, threshold, forecast window (1–12 weeks)
 - **Live dashboard** — `/widget` posts a pinned stats embed that auto-updates hourly (games, campaigns, top windows)
@@ -97,6 +103,10 @@ experience — no web links, no external tools, everything inside Discord.
 | `/widget` | Post a live stats dashboard that auto-updates hourly |
 | `/nudge` | Prompt members to submit availability |
 | `/stats` | View server scheduling stats |
+| `/gf-config show` | View all feature toggles and server settings |
+| `/gf-config feature` | Enable or disable a feature for this server |
+| `/gf-prefs show` | View your DM preferences for this server |
+| `/gf-prefs set` | Set a DM preference (player cap, session count, cadence, etc.) |
 
 ## Quick Start
 
@@ -160,15 +170,15 @@ python -m bot
 
 ```bash
 pip install -e ".[dev]"
-pytest -v          # 61 tests
+pytest -v          # 186 tests
 ruff check .       # lint
 ```
 
 ### Testing
 
 The test suite includes:
-- **Unit tests** — database queries, RSVP logic, availability CRUD
-- **BDD scenarios** — full user story flows (player → DM → game → quorum)
+- **Unit tests** — database queries, RSVP logic, availability CRUD, feature gates, settings
+- **BDD scenarios** — full user story flows (player, DM, game, quorum)
 - **Stress tests** — 50 players, 20 concurrent games, 30 simultaneous updates
 - **Test factory** — `tests/factory.py` generates realistic TTRPG scenarios with configurable party archetypes
 
@@ -186,9 +196,9 @@ sees their own timezone automatically.
 
 ### Database Schema
 
-9 tables: `guilds`, `users`, `availability`, `recurring_availability`, `games`,
-`rsvps`, `campaigns`, `campaign_roster`, `sessions`. Every query scopes by
-`guild_id` — no cross-server data leakage.
+11 tables: `guilds`, `users`, `availability`, `recurring_availability`, `games`,
+`rsvps`, `campaigns`, `campaign_roster`, `sessions`, `guild_features`,
+`dm_preferences`. Every query scopes by `guild_id` — no cross-server data leakage.
 
 ### Deployment
 
