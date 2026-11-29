@@ -289,7 +289,9 @@ class AdminCog(commands.Cog):
             top = stats["top_windows"][:3]
             lines = []
             for w in top:
-                lines.append(f"• **{w['count']}** players — {w['date']} {w['block'].capitalize()}")
+                lines.append(
+                    f"• **{w['count']}** players — {w['date']} {w['block'].capitalize()}"
+                )
             embed.add_field(
                 name="\U0001f525 Best Windows",
                 value="\n".join(lines),
@@ -300,7 +302,9 @@ class AdminCog(commands.Cog):
         if games:
             game_lines = []
             for g in games[:3]:
-                counts = await queries.get_rsvp_counts(self.bot.db, interaction.guild_id, g["id"])
+                counts = await queries.get_rsvp_counts(
+                    self.bot.db, interaction.guild_id, g["id"]
+                )
                 going = counts.get("going", 0)
                 game_lines.append(
                     f"• **{g['title']}** — {g['slot_date']} (✅ {going}/{g['player_cap']})"
@@ -365,7 +369,9 @@ class AdminCog(commands.Cog):
             results["maybe"] += 1
             mock_uid += 1
         for _ in range(spectators):
-            await queries.upsert_rsvp(self.bot.db, interaction.guild_id, game_id, mock_uid, "spectator")
+            await queries.upsert_rsvp(
+                self.bot.db, interaction.guild_id, game_id, mock_uid, "spectator"
+            )
             results["spectator"] += 1
             mock_uid += 1
 
@@ -501,7 +507,8 @@ class AdminCog(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
         log.info(
-            "Removed from guild %s (%d) — scheduling data deletion in 30 days", guild.name, guild.id
+            "Removed from guild %s (%d) — scheduling data deletion in 30 days",
+            guild.name, guild.id
         )
         if hasattr(self.bot, "_scheduler"):
             from apscheduler.triggers.date import DateTrigger

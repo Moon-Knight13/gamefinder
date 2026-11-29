@@ -170,12 +170,16 @@ class RosterView(discord.ui.View):
                     ephemeral=True,
                 )
                 return
-            await queries.add_to_roster(self.db, interaction.guild_id, campaign_id, interaction.user.id)
+            await queries.add_to_roster(
+                self.db, interaction.guild_id, campaign_id, interaction.user.id
+            )
             await interaction.response.send_message(
                 f"✅ Joined **{campaign['title']}** roster!", ephemeral=True
             )
         elif action == "leave":
-            await queries.remove_from_roster(self.db, interaction.guild_id, campaign_id, interaction.user.id)
+            await queries.remove_from_roster(
+                self.db, interaction.guild_id, campaign_id, interaction.user.id
+            )
             await interaction.response.send_message(
                 f"\U0001f44b Left **{campaign['title']}** roster.", ephemeral=True
             )
@@ -279,7 +283,9 @@ class CampaignsCog(commands.Cog):
         )
 
         # Add creator to roster
-        await queries.add_to_roster(self.bot.db, interaction.guild_id, campaign_id, interaction.user.id)
+        await queries.add_to_roster(
+            self.bot.db, interaction.guild_id, campaign_id, interaction.user.id
+        )
 
         config = await get_guild_config(self.bot.db, interaction.guild_id)
         campaign = await queries.get_campaign(self.bot.db, campaign_id, interaction.guild_id)
@@ -478,7 +484,9 @@ class CampaignsCog(commands.Cog):
                         updated = await queries.get_campaign(
                             self.bot.db, campaign_id, interaction.guild_id
                         )
-                        roster = await queries.get_roster(self.bot.db, interaction.guild_id, campaign_id)
+                        roster = await queries.get_roster(
+                            self.bot.db, interaction.guild_id, campaign_id
+                        )
                         config = await get_guild_config(self.bot.db, interaction.guild_id)
                         embed = _campaign_embed(updated, config, len(roster))
                         await msg.edit(embed=embed)

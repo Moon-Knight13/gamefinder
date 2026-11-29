@@ -190,7 +190,9 @@ class RSVPView(discord.ui.View):
             )
             return
 
-        await queries.upsert_rsvp(self.db, interaction.guild_id, game_id, interaction.user.id, status)
+        await queries.upsert_rsvp(
+            self.db, interaction.guild_id, game_id, interaction.user.id, status
+        )
         counts = await queries.get_rsvp_counts(self.db, interaction.guild_id, game_id)
 
         going = counts.get("going", 0)
