@@ -303,7 +303,7 @@ class AdminCog(commands.Cog):
             game_lines = []
             for g in games[:3]:
                 counts = await queries.get_rsvp_counts(
-                    self.bot.db, interaction.guild_id, g["id"]
+                    self.bot.db, guild_id, g["id"]
                 )
                 going = counts.get("going", 0)
                 game_lines.append(
