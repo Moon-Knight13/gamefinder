@@ -89,7 +89,7 @@ async def _game_reminders(bot: GameFinder) -> None:
                 if game["slot_date"] != tomorrow:
                     continue
 
-                counts = await queries.get_rsvp_counts(bot.db, game["id"])
+                counts = await queries.get_rsvp_counts(bot.db, guild.id, game["id"])
                 going = counts.get("going", 0)
                 maybe = counts.get("maybe", 0)
                 cant = counts.get("not_going", 0)
@@ -136,7 +136,7 @@ async def _game_day_pings(bot: GameFinder) -> None:
                 if game["slot_date"] != today:
                     continue
 
-                rsvps = await queries.get_rsvps(bot.db, game["id"])
+                rsvps = await queries.get_rsvps(bot.db, guild.id, game["id"])
                 going = [f"<@{r['user_id']}>" for r in rsvps if r["status"] == "going"]
                 maybe = [f"<@{r['user_id']}>" for r in rsvps if r["status"] == "maybe"]
 

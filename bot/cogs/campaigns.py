@@ -159,7 +159,7 @@ class RosterView(discord.ui.View):
             return
 
         if action == "join":
-            roster = await queries.get_roster(self.db, campaign_id)
+            roster = await queries.get_roster(self.db, interaction.guild_id, campaign_id)
             if len(roster) >= campaign["player_max"]:
                 await interaction.response.send_message(
                     f"Roster full ({campaign['player_max']}/{campaign['player_max']}). "
@@ -167,12 +167,16 @@ class RosterView(discord.ui.View):
                     ephemeral=True,
                 )
                 return
-            await queries.add_to_roster(self.db, campaign_id, interaction.user.id)
+            await queries.add_to_roster(
+                self.db, interaction.guild_id, campaign_id, interaction.user.id
+            )
             await interaction.response.send_message(
                 f"✅ Joined **{campaign['title']}** roster!", ephemeral=True
             )
         elif action == "leave":
-            await queries.remove_from_roster(self.db, campaign_id, interaction.user.id)
+            await queries.remove_from_roster(
+                self.db, interaction.guild_id, campaign_id, interaction.user.id
+            )
             await interaction.response.send_message(
                 f"\U0001f44b Left **{campaign['title']}** roster.", ephemeral=True
             )
@@ -182,7 +186,7 @@ class RosterView(discord.ui.View):
             )
 
         # Update embed with new roster count
-        roster = await queries.get_roster(self.db, campaign_id)
+        roster = await queries.get_roster(self.db, interaction.guild_id, campaign_id)
         config = await get_guild_config(self.db, interaction.guild_id)
         embed = _campaign_embed(campaign, config, len(roster))
         with contextlib.suppress(discord.HTTPException):
@@ -271,7 +275,9 @@ class CampaignsCog(commands.Cog):
         )
 
         # Add creator to roster
-        await queries.add_to_roster(self.bot.db, campaign_id, interaction.user.id)
+        await queries.add_to_roster(
+            self.bot.db, interaction.guild_id, campaign_id, interaction.user.id
+        )
 
         config = await get_guild_config(self.bot.db, interaction.guild_id)
         campaign = await queries.get_campaign(self.bot.db, campaign_id, interaction.guild_id)
@@ -341,7 +347,7 @@ class CampaignsCog(commands.Cog):
         lines = []
         for c in campaigns:
             day_name = DAY_NAMES[c["day_of_week"]]
-            roster = await queries.get_roster(self.bot.db, c["id"])
+            roster = await queries.get_roster(self.bot.db, interaction.guild_id, c["id"])
             progress = c["sessions_completed"]
             total = c["session_count"]
             lines.append(
@@ -361,7 +367,7 @@ class CampaignsCog(commands.Cog):
             await interaction.response.send_message("Campaign not found.", ephemeral=True)
             return
 
-        roster = await queries.get_roster(self.bot.db, campaign_id)
+        roster = await queries.get_roster(self.bot.db, interaction.guild_id, campaign_id)
         config = await get_guild_config(self.bot.db, interaction.guild_id)
 
         player_names = []
@@ -397,7 +403,7 @@ class CampaignsCog(commands.Cog):
             self.bot.db, campaign_id, interaction.guild_id, status="completed"
         )
 
-        roster = await queries.get_roster(self.bot.db, campaign_id)
+        roster = await queries.get_roster(self.bot.db, interaction.guild_id, campaign_id)
         if roster:
             config = await get_guild_config(self.bot.db, interaction.guild_id)
             post_channel = interaction.channel
@@ -445,7 +451,7 @@ class CampaignsCog(commands.Cog):
             await queries.update_campaign(
                 self.bot.db, campaign_id, interaction.guild_id, status="completed"
             )
-            roster = await queries.get_roster(self.bot.db, campaign_id)
+            roster = await queries.get_roster(self.bot.db, interaction.guild_id, campaign_id)
             config = await get_guild_config(self.bot.db, interaction.guild_id)
             post_channel = interaction.channel
             if config and config["scheduling_channel_id"]:
@@ -474,7 +480,9 @@ class CampaignsCog(commands.Cog):
                         updated = await queries.get_campaign(
                             self.bot.db, campaign_id, interaction.guild_id
                         )
-                        roster = await queries.get_roster(self.bot.db, campaign_id)
+                        roster = await queries.get_roster(
+                            self.bot.db, interaction.guild_id, campaign_id
+                        )
                         config = await get_guild_config(self.bot.db, interaction.guild_id)
                         embed = _campaign_embed(updated, config, len(roster))
                         await msg.edit(embed=embed)

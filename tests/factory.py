@@ -161,16 +161,16 @@ class Factory:
         """RSVP multiple players to a game."""
         counts = {"going": 0, "maybe": 0, "spectator": 0, "waitlist": 0}
         for player in going or []:
-            await queries.upsert_rsvp(self.db, game_id, player.user_id, "going")
+            await queries.upsert_rsvp(self.db, self.guild_id, game_id, player.user_id, "going")
             counts["going"] += 1
         for player in maybe or []:
-            await queries.upsert_rsvp(self.db, game_id, player.user_id, "maybe")
+            await queries.upsert_rsvp(self.db, self.guild_id, game_id, player.user_id, "maybe")
             counts["maybe"] += 1
         for player in spectators or []:
-            await queries.upsert_rsvp(self.db, game_id, player.user_id, "spectator")
+            await queries.upsert_rsvp(self.db, self.guild_id, game_id, player.user_id, "spectator")
             counts["spectator"] += 1
         for player in waitlist or []:
-            await queries.upsert_rsvp(self.db, game_id, player.user_id, "waitlist")
+            await queries.upsert_rsvp(self.db, self.guild_id, game_id, player.user_id, "waitlist")
             counts["waitlist"] += 1
         return counts
 
@@ -202,7 +202,7 @@ class Factory:
     ) -> int:
         count = 0
         for player in players:
-            added = await queries.add_to_roster(self.db, campaign_id, player.user_id)
+            added = await queries.add_to_roster(self.db, self.guild_id, campaign_id, player.user_id)
             if added:
                 count += 1
         return count

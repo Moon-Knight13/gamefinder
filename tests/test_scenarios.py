@@ -56,12 +56,12 @@ async def test_full_game_lifecycle(db):
 
     # 3 going — not at quorum yet
     await f.rsvp_players(game_id, going=players[:3])
-    counts = await queries.get_rsvp_counts(db, game_id)
+    counts = await queries.get_rsvp_counts(db, f.guild_id, game_id)
     assert counts["going"] == 3
 
     # 4th going — hits quorum
-    await queries.upsert_rsvp(db, game_id, players[3].user_id, "going")
-    counts = await queries.get_rsvp_counts(db, game_id)
+    await queries.upsert_rsvp(db, f.guild_id, game_id, players[3].user_id, "going")
+    counts = await queries.get_rsvp_counts(db, f.guild_id, game_id)
     assert counts["going"] == 4
     assert counts["going"] >= game["player_cap"]
 
@@ -74,12 +74,12 @@ async def test_rsvp_status_changes(db):
     player = await f.create_player(name="Flaky")
 
     game_id = await f.create_game(dm, player_cap=3)
-    await queries.upsert_rsvp(db, game_id, player.user_id, "going")
-    counts = await queries.get_rsvp_counts(db, game_id)
+    await queries.upsert_rsvp(db, f.guild_id, game_id, player.user_id, "going")
+    counts = await queries.get_rsvp_counts(db, f.guild_id, game_id)
     assert counts["going"] == 1
 
-    await queries.upsert_rsvp(db, game_id, player.user_id, "maybe")
-    counts = await queries.get_rsvp_counts(db, game_id)
+    await queries.upsert_rsvp(db, f.guild_id, game_id, player.user_id, "maybe")
+    counts = await queries.get_rsvp_counts(db, f.guild_id, game_id)
     assert counts.get("going", 0) == 0
     assert counts["maybe"] == 1
 
@@ -100,7 +100,7 @@ async def test_mixed_rsvp_types_all_tracked(db):
         game_id, going=going, maybe=maybe, spectators=spectators, waitlist=waitlisted
     )
 
-    counts = await queries.get_rsvp_counts(db, game_id)
+    counts = await queries.get_rsvp_counts(db, f.guild_id, game_id)
     assert counts["going"] == 4
     assert counts["maybe"] == 2
     assert counts["spectator"] == 3
@@ -138,7 +138,7 @@ async def test_campaign_roster_cap(db):
     added = await f.fill_roster(campaign_id, players)
     assert added == 4
 
-    roster = await queries.get_roster(db, campaign_id)
+    roster = await queries.get_roster(db, f.guild_id, campaign_id)
     assert len(roster) == 4
 
 
@@ -217,7 +217,7 @@ async def test_user_data_deletion_cascades(db):
 
     await f.fill_availability([player], weeks=2)
     game_id = await f.create_game(dm, player_cap=5)
-    await queries.upsert_rsvp(db, game_id, player.user_id, "going")
+    await queries.upsert_rsvp(db, f.guild_id, game_id, player.user_id, "going")
 
     await queries.delete_user_data(db, player.user_id)
 
@@ -265,15 +265,15 @@ async def test_stress_many_games(db):
     for game_id in game_ids:
         sample = random.sample(players, min(5, len(players)))
         for p in sample[:3]:
-            await queries.upsert_rsvp(db, game_id, p.user_id, "going")
+            await queries.upsert_rsvp(db, f.guild_id, game_id, p.user_id, "going")
         for p in sample[3:]:
-            await queries.upsert_rsvp(db, game_id, p.user_id, "maybe")
+            await queries.upsert_rsvp(db, f.guild_id, game_id, p.user_id, "maybe")
 
     games = await queries.list_games(db, f.guild_id)
     assert len(games) == 20
 
     for game_id in game_ids:
-        counts = await queries.get_rsvp_counts(db, game_id)
+        counts = await queries.get_rsvp_counts(db, f.guild_id, game_id)
         assert counts.get("going", 0) + counts.get("maybe", 0) > 0
 
 
@@ -374,6 +374,6 @@ async def test_roster_cap_enforced(db):
     p1 = await f.create_player()
     p2 = await f.create_player()
     p3 = await f.create_player()
-    assert await queries.add_to_roster(db, cid, p1.user_id) is True
-    assert await queries.add_to_roster(db, cid, p2.user_id) is True
-    assert await queries.add_to_roster(db, cid, p3.user_id) is False
+    assert await queries.add_to_roster(db, f.guild_id, cid, p1.user_id) is True
+    assert await queries.add_to_roster(db, f.guild_id, cid, p2.user_id) is True
+    assert await queries.add_to_roster(db, f.guild_id, cid, p3.user_id) is False
