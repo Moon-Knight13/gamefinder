@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 import discord
 from discord.ext import commands
 
+from bot.utils.errors import make_error_id, send_safe_error
+
 if TYPE_CHECKING:
     from bot.config import Config
     from bot.db.database import Database
@@ -51,21 +53,14 @@ class GameFinder(commands.Bot):
             interaction: discord.Interaction,
             error: discord.app_commands.AppCommandError,
         ) -> None:
+            error_id = make_error_id()
             log.exception(
-                "Command error in /%s",
+                "Command error [%s] in /%s",
+                error_id,
                 interaction.command.name if interaction.command else "unknown",
                 exc_info=error,
             )
-            msg = f"Something went wrong: {error}"
-            if len(msg) > 200:
-                msg = msg[:200] + "..."
-            try:
-                if interaction.response.is_done():
-                    await interaction.followup.send(msg, ephemeral=True)
-                else:
-                    await interaction.response.send_message(msg, ephemeral=True)
-            except discord.HTTPException:
-                pass
+            await send_safe_error(interaction, error_id)
 
     async def on_ready(self) -> None:
         log.info("GameFinder ready as %s (ID: %s)", self.user, self.user.id if self.user else "?")

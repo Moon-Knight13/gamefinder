@@ -10,6 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.db import queries
+from bot.utils.errors import make_error_id, send_safe_error
 from bot.utils.formatting import get_guild_config, make_block_config, ordinal
 from bot.utils.time_blocks import (
     BLOCK_LABELS,
@@ -54,14 +55,9 @@ class CalendarGrid(discord.ui.LayoutView):
         self.recurring: set[tuple[int, str]] = set()
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
-        log.exception("Calendar error", exc_info=error)
-        try:
-            if interaction.response.is_done():
-                await interaction.followup.send(f"Error: {error}", ephemeral=True)
-            else:
-                await interaction.response.send_message(f"Error: {error}", ephemeral=True)
-        except discord.HTTPException:
-            pass
+        error_id = make_error_id()
+        log.exception("Calendar error [%s]", error_id, exc_info=error)
+        await send_safe_error(interaction, error_id)
 
     async def build(self) -> None:
         self.clear_items()
@@ -289,14 +285,9 @@ class RecurringEditView(discord.ui.LayoutView):
         self.week_offset = week_offset
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
-        log.exception("Recurring edit error", exc_info=error)
-        try:
-            if interaction.response.is_done():
-                await interaction.followup.send(f"Error: {error}", ephemeral=True)
-            else:
-                await interaction.response.send_message(f"Error: {error}", ephemeral=True)
-        except discord.HTTPException:
-            pass
+        error_id = make_error_id()
+        log.exception("Recurring edit error [%s]", error_id, exc_info=error)
+        await send_safe_error(interaction, error_id)
 
     async def build(self) -> None:
         self.clear_items()
@@ -422,14 +413,9 @@ class CustomHoursView(discord.ui.LayoutView):
         self.end_hour: int | None = None
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
-        log.exception("Custom hours error", exc_info=error)
-        try:
-            if interaction.response.is_done():
-                await interaction.followup.send(f"Error: {error}", ephemeral=True)
-            else:
-                await interaction.response.send_message(f"Error: {error}", ephemeral=True)
-        except discord.HTTPException:
-            pass
+        error_id = make_error_id()
+        log.exception("Custom hours error [%s]", error_id, exc_info=error)
+        await send_safe_error(interaction, error_id)
 
     async def build(self) -> None:
         self.clear_items()

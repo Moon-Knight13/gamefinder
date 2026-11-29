@@ -11,6 +11,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from bot.db import queries
+from bot.utils.errors import make_error_id, send_safe_error
 from bot.utils.time_blocks import date_range
 
 if TYPE_CHECKING:
@@ -51,15 +52,9 @@ class AdminCog(commands.Cog):
         interaction: discord.Interaction,
         error: discord.app_commands.AppCommandError,
     ) -> None:
-        log.exception("Admin command error", exc_info=error)
-        msg = f"Error: {error}"[:200]
-        try:
-            if interaction.response.is_done():
-                await interaction.followup.send(msg, ephemeral=True)
-            else:
-                await interaction.response.send_message(msg, ephemeral=True)
-        except discord.HTTPException:
-            pass
+        error_id = make_error_id()
+        log.exception("Admin command error [%s]", error_id, exc_info=error)
+        await send_safe_error(interaction, error_id)
 
     @app_commands.command(name="setup", description="Configure GameFinder for this server")
     @app_commands.default_permissions(manage_guild=True)
