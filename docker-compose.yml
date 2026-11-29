@@ -7,6 +7,20 @@ services:
       - bot-data:/app/data
     environment:
       - DB_PATH=/app/data/gamefinder.db
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          memory: 256M
 
 volumes:
   bot-data:
