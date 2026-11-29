@@ -9,6 +9,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from bot.cogs.settings import require_feature
 from bot.db import queries
 from bot.utils.errors import make_error_id, send_safe_error
 from bot.utils.formatting import get_guild_config, make_block_config, ordinal
@@ -588,6 +589,7 @@ class AvailabilityCog(commands.Cog):
     @app_commands.command(
         name="available", description="Mark your availability — tap slots to toggle"
     )
+    @require_feature("availability")
     async def available(self, interaction: discord.Interaction) -> None:
         view = CalendarGrid(
             db=self.bot.db,
@@ -598,6 +600,7 @@ class AvailabilityCog(commands.Cog):
         await interaction.response.send_message(view=view, ephemeral=True)
 
     @app_commands.command(name="available-clear", description="Clear all your availability data")
+    @require_feature("availability")
     async def available_clear(self, interaction: discord.Interaction) -> None:
         confirm = _ConfirmClearView(self.bot.db, interaction.guild_id, interaction.user.id)
         await interaction.response.send_message(
@@ -616,6 +619,7 @@ class AvailabilityCog(commands.Cog):
             app_commands.Choice(name="PM (Evening)", value="evening"),
         ],
     )
+    @require_feature("availability")
     async def available_quick(
         self,
         interaction: discord.Interaction,
@@ -654,6 +658,7 @@ class AvailabilityCog(commands.Cog):
         await interaction.response.send_message(f"Timezone set to `{tz}`.", ephemeral=True)
 
     @app_commands.command(name="available-import", description="Import availability from .ics file")
+    @require_feature("availability")
     async def available_import(
         self, interaction: discord.Interaction, file: discord.Attachment
     ) -> None:
