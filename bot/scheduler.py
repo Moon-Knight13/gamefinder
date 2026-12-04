@@ -256,7 +256,7 @@ async def _sync_calendars(bot: GameFinder) -> None:
         except CalendarFetchError as e:
             await queries.update_subscription_status(
                 bot.db, sub["guild_id"], sub["user_id"],
-                None, str(e),
+                sub.get("last_sync"), str(e),
             )
             log.warning(
                 "Calendar fetch failed for user %d: %s",

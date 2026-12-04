@@ -33,7 +33,7 @@ def _collect_busy_intervals(
         events = recurring_ical_events.of(cal).between(
             start_date, end_date + datetime.timedelta(days=1)
         )
-    except Exception:
+    except ImportError:
         events = cal.walk("VEVENT")
 
     tz = ZoneInfo(server_tz)
@@ -64,7 +64,7 @@ def _collect_busy_intervals(
                 end_val, datetime.datetime
             ):
                 end_dt = datetime.datetime.combine(
-                    end_val, datetime.time.max, tzinfo=tz
+                    end_val, datetime.time.min, tzinfo=tz
                 )
             else:
                 end_dt = end_val
@@ -120,9 +120,9 @@ async def sync_calendar(
     from bot.db import queries
 
     cal = Calendar.from_ical(ics_data)
-    today = datetime.date.today()
-    end_date = today + datetime.timedelta(days=forecast_days - 1)
     tz = ZoneInfo(server_tz)
+    today = datetime.datetime.now(tz).date()
+    end_date = today + datetime.timedelta(days=forecast_days - 1)
 
     intervals = _collect_busy_intervals(cal, today, end_date, server_tz)
     result = SyncResult()
@@ -194,7 +194,23 @@ def generate_test_ics(events: list[dict]) -> bytes:
 
 
 def validate_ics_url(url: str) -> bool:
-    return url.startswith("https://")
+    if not url.startswith("https://"):
+        return False
+    from urllib.parse import urlparse
+
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+    except Exception:
+        return False
+    blocked = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
+    if host in blocked:
+        return False
+    if host.startswith("169.254.") or host.startswith("10."):
+        return False
+    if host.startswith("192.168.") or host.startswith("172."):
+        return False
+    return True
 
 
 def mask_url(url: str) -> str:
@@ -219,11 +235,15 @@ async def fetch_ics(
                     raise CalendarFetchError(
                         f"HTTP {resp.status}"
                     )
-                data = await resp.read()
+                data = await resp.content.read(max_size + 1)
                 if len(data) > max_size:
                     raise CalendarFetchError(
                         "Response too large"
                     )
                 return data
-    except aiohttp.ClientError as e:
-        raise CalendarFetchError(str(e)) from e
+    except CalendarFetchError:
+        raise
+    except aiohttp.ClientError:
+        raise CalendarFetchError("Calendar fetch failed") from None
+    except Exception:
+        raise CalendarFetchError("Calendar fetch failed") from None

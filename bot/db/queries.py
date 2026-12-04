@@ -127,6 +127,7 @@ async def get_availability_counts(
         SELECT date, block, COUNT(DISTINCT user_id) as count
         FROM availability
         WHERE guild_id = ? AND date >= ? AND date <= ?
+            AND source != 'suppressed'
         GROUP BY date, block
         ORDER BY count DESC, date, block
         """,
@@ -137,7 +138,9 @@ async def get_availability_counts(
 
 async def get_available_users(db: Database, guild_id: int, date: str, block: str) -> list[dict]:
     rows = await db.fetch_all(
-        "SELECT DISTINCT user_id FROM availability WHERE guild_id = ? AND date = ? AND block = ?",
+        "SELECT DISTINCT user_id FROM availability"
+        " WHERE guild_id = ? AND date = ? AND block = ?"
+        " AND source != 'suppressed'",
         (guild_id, date, block),
     )
     return [dict(r) for r in rows]
@@ -146,7 +149,8 @@ async def get_available_users(db: Database, guild_id: int, date: str, block: str
 async def count_respondents(db: Database, guild_id: int, date_from: str, date_to: str) -> int:
     row = await db.fetch_one(
         "SELECT COUNT(DISTINCT user_id) as count FROM availability"
-        " WHERE guild_id = ? AND date >= ? AND date <= ?",
+        " WHERE guild_id = ? AND date >= ? AND date <= ?"
+        " AND source != 'suppressed'",
         (guild_id, date_from, date_to),
     )
     return row["count"] if row else 0

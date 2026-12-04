@@ -282,7 +282,11 @@ class CalendarGrid(discord.ui.LayoutView):
             today.isoformat(),
             (today + datetime.timedelta(days=180)).isoformat(),
         )
-        self.available = {(r["date"], r["block"]) for r in all_rows}
+        self.available = {
+            (r["date"], r["block"])
+            for r in all_rows
+            if r.get("source") != "suppressed"
+        }
         recurring_rows = await queries.get_user_recurring(self.db, self.guild_id, self.user_id)
         self.recurring = {(r["weekday"], r["block"]) for r in recurring_rows}
 
