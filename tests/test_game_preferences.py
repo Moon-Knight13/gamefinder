@@ -205,3 +205,10 @@ async def test_delete_tag_clears_game_link(seeded_db):
     assert len(tags) == 0
     game = await queries.get_game(seeded_db, game_id, GUILD)
     assert game is not None
+
+
+async def test_first_visit_detection(seeded_db):
+    has = await queries.has_player_tags(seeded_db, GUILD, USER_A)
+    prompted = await queries.get_dm_pref(seeded_db, GUILD, USER_A, "prefs_prompted")
+    assert not has
+    assert prompted is None
