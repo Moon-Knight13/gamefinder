@@ -185,30 +185,15 @@ class CatalogPickerView(discord.ui.LayoutView):
                     if tid:
                         created += 1
 
-        PLAYER_PICKER_LIMIT = 5
-        warnings = []
-        for cat in CATEGORY_ORDER:
-            cat_tags = await queries.get_tags(self.db, self.guild_id, cat)
-            if len(cat_tags) > PLAYER_PICKER_LIMIT:
-                warnings.append(
-                    f"⚠️ {CATEGORY_LABELS[cat]} has {len(cat_tags)} tags — "
-                    f"players see top {PLAYER_PICKER_LIMIT} in `/available`"
-                )
-
         total = sum(len(s) for s in self.selected.values())
-        warn_text = "\n".join(warnings)
-        if warn_text:
-            warn_text = f"\n\n{warn_text}\nUse `/tags remove` to trim, or players can `+ Add` to find others."
-
         done_view = discord.ui.LayoutView()
         done_view.add_item(discord.ui.Container(
             discord.ui.TextDisplay(
                 f"✅ **Saved {created} new tags** ({total} total).\n"
                 f"Players will see these in `/available`.\n"
                 f"Use `/tags list` to review, `/tags add` or `/tags remove` to adjust."
-                f"{warn_text}"
             ),
-            accent_colour=discord.Colour.green() if not warnings else discord.Colour.orange(),
+            accent_colour=discord.Colour.green(),
         ))
         await interaction.response.edit_message(view=done_view)
         self.stop()

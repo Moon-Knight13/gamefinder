@@ -742,6 +742,7 @@ class PreferencePickerView(discord.ui.LayoutView):
         )
         items = [header]
 
+        self._tag_id_map = {}
         for cat in CATEGORY_ORDER:
             tags = await queries.get_tags(self.db, self.guild_id, cat)
             label = CATEGORY_LABELS[cat]
@@ -750,25 +751,31 @@ class PreferencePickerView(discord.ui.LayoutView):
                     discord.ui.TextDisplay(f"{label} — *none yet, use + Add*")
                 )
                 continue
-            max_visible = 5
-            overflow = len(tags) - max_visible if len(tags) > max_visible else 0
-            overflow_str = f" (+{overflow} more)" if overflow else ""
-            items.append(discord.ui.TextDisplay(f"**{label}**{overflow_str}"))
-            row_btns = []
-            for tag in tags[:max_visible]:
-                is_sel = tag["id"] in self.selected
-                btn = discord.ui.Button(
-                    label=("✓ " if is_sel else "") + tag["name"],
-                    style=discord.ButtonStyle.primary if is_sel else discord.ButtonStyle.secondary,
-                    custom_id=f"pref:tog:{self.guild_id}:{self.user_id}:{tag['id']}",
+
+            options = []
+            for tag in tags[:25]:
+                self._tag_id_map[str(tag["id"])] = tag["id"]
+                options.append(
+                    discord.SelectOption(
+                        label=tag["name"][:100],
+                        value=str(tag["id"]),
+                        default=tag["id"] in self.selected,
+                    )
                 )
-                btn.callback = self._make_toggle(tag["id"])
-                row_btns.append(btn)
-                if len(row_btns) == 5:
-                    items.append(discord.ui.ActionRow(*row_btns))
-                    row_btns = []
-            if row_btns:
-                items.append(discord.ui.ActionRow(*row_btns))
+
+            sel_in_cat = sum(1 for t in tags[:25] if t["id"] in self.selected)
+            select = discord.ui.Select(
+                custom_id=f"pref:sel:{self.guild_id}:{self.user_id}:{cat}",
+                placeholder=f"Pick {label.split(' ', 1)[1]} preferences...",
+                min_values=0,
+                max_values=len(options),
+                options=options,
+            )
+            select.callback = self._make_select_callback(cat, tags[:25])
+            items.append(discord.ui.TextDisplay(
+                f"**{label}** — {sel_in_cat}/{len(tags)} selected"
+            ))
+            items.append(discord.ui.ActionRow(select))
 
         next_btn = discord.ui.Button(
             label="Next: Set Availability ›",
@@ -794,18 +801,19 @@ class PreferencePickerView(discord.ui.LayoutView):
         sel_count = len(self.selected)
         items.append(discord.ui.ActionRow(next_btn, add_btn, skip_btn))
         items.append(
-            discord.ui.TextDisplay(f"*{sel_count} selected · Tap to toggle*")
+            discord.ui.TextDisplay(f"*{sel_count} selected*")
         )
 
         c = discord.ui.Container(*items, accent_colour=discord.Colour.blurple())
         self.add_item(c)
 
-    def _make_toggle(self, tag_id: int):
+    def _make_select_callback(self, category: str, cat_tags: list[dict]):
+        cat_tag_ids = {t["id"] for t in cat_tags}
+
         async def callback(interaction: discord.Interaction) -> None:
-            if tag_id in self.selected:
-                self.selected.discard(tag_id)
-            else:
-                self.selected.add(tag_id)
+            selected_ids = {int(v) for v in interaction.data.get("values", [])}
+            self.selected -= cat_tag_ids
+            self.selected |= selected_ids
             await self.build()
             await interaction.response.edit_message(view=self)
         return callback
