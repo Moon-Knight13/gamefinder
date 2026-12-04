@@ -167,7 +167,9 @@ async def test_window_tag_breakdown_with_seeded_tags(seeded_guild):
     await queries.set_player_tags(seeded_guild, GUILD, PLAYER_B, [coc["id"]])
     await queries.upsert_availability(seeded_guild, GUILD, PLAYER_A, "2027-01-15", "evening")
     await queries.upsert_availability(seeded_guild, GUILD, PLAYER_B, "2027-01-15", "evening")
-    breakdown = await queries.get_window_tag_breakdown(seeded_guild, GUILD, "2027-01-15", "2027-01-15")
+    breakdown = await queries.get_window_tag_breakdown(
+        seeded_guild, GUILD, "2027-01-15", "2027-01-15"
+    )
     tagged = [r for r in breakdown if r["tag_name"] is not None]
     assert len(tagged) == 2
     names = {r["tag_name"] for r in tagged}

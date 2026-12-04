@@ -158,7 +158,9 @@ class CatalogPickerView(discord.ui.LayoutView):
 
         total = sum(len(s) for s in self.selected.values())
         items.append(discord.ui.ActionRow(save_btn, custom_btn, cancel_btn))
-        items.append(discord.ui.TextDisplay(f"*{total} selected · + Custom for tags not in catalog*"))
+        items.append(discord.ui.TextDisplay(
+            f"*{total} selected · + Custom for tags not in catalog*"
+        ))
 
         c = discord.ui.Container(*items, accent_colour=discord.Colour.blurple())
         self.add_item(c)
@@ -325,12 +327,17 @@ async def tags_add(
 
     existing = [t["name"] for t in await queries.get_tags(bot.db, interaction.guild_id, cat)]
     catalog_names = get_catalog_names(CATALOG, cat)
-    match_name, score = find_tag_match(name, existing, catalog_names, ALIAS_INDEX_BY_CAT.get(cat, {}))
+    cat_aliases = ALIAS_INDEX_BY_CAT.get(cat, {})
+    match_name, score = find_tag_match(
+        name, existing, catalog_names, cat_aliases
+    )
 
+    max_tags = queries.MAX_TAGS_PER_CATEGORY
     if match_name and score >= MATCH_THRESHOLD:
         if match_name.lower() in {n.lower() for n in existing}:
             await interaction.response.send_message(
-                f"**{match_name}** already exists in this server.", ephemeral=True
+                f"**{match_name}** already exists in this server.",
+                ephemeral=True,
             )
             return
         tid = await queries.create_tag(
@@ -338,11 +345,12 @@ async def tags_add(
         )
         if tid:
             await interaction.response.send_message(
-                f"Created **{match_name}** (matched from \"{name}\").", ephemeral=True
+                f"Created **{match_name}** (matched from \"{name}\").",
+                ephemeral=True,
             )
         else:
             await interaction.response.send_message(
-                f"Could not create tag. Category may be full (max {queries.MAX_TAGS_PER_CATEGORY}).",
+                f"Could not create tag. Category may be full (max {max_tags}).",
                 ephemeral=True,
             )
         return
@@ -372,7 +380,8 @@ async def tags_add(
             )
         else:
             await interaction.response.send_message(
-                f"Could not create tag. Category may be full (max {queries.MAX_TAGS_PER_CATEGORY}).",
+                f"Could not create tag. Category may be full "
+                f"(max {queries.MAX_TAGS_PER_CATEGORY}).",
                 ephemeral=True,
             )
 
@@ -411,9 +420,13 @@ async def tags_rename(interaction: discord.Interaction, tag_id: int, name: str) 
         await interaction.response.send_message("Name cannot be empty.", ephemeral=True)
         return
 
-    existing = [t["name"] for t in await queries.get_tags(bot.db, interaction.guild_id, tag["category"])]
-    catalog_names = get_catalog_names(CATALOG, tag["category"])
-    match_name, score = find_tag_match(name, existing, catalog_names, ALIAS_INDEX_BY_CAT.get(tag["category"], {}))
+    cat = tag["category"]
+    existing = [t["name"] for t in await queries.get_tags(bot.db, interaction.guild_id, cat)]
+    catalog_names = get_catalog_names(CATALOG, cat)
+    cat_aliases = ALIAS_INDEX_BY_CAT.get(cat, {})
+    match_name, score = find_tag_match(
+        name, existing, catalog_names, cat_aliases
+    )
 
     if match_name and score >= MATCH_THRESHOLD and match_name.lower() != tag["name"].lower():
         if match_name.lower() in {n.lower() for n in existing}:

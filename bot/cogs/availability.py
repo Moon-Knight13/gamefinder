@@ -660,7 +660,10 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
         existing_tags = await queries.get_tags(db, guild_id, cat)
         existing_names = [t["name"] for t in existing_tags]
         catalog_names = get_catalog_names(CATALOG, cat)
-        match_name, score = find_tag_match(name, existing_names, catalog_names, ALIAS_INDEX_BY_CAT.get(cat, {}))
+        cat_aliases = ALIAS_INDEX_BY_CAT.get(cat, {})
+        match_name, score = find_tag_match(
+            name, existing_names, catalog_names, cat_aliases
+        )
 
         if match_name and score >= MATCH_THRESHOLD:
             tag = next((t for t in existing_tags if t["name"].lower() == match_name.lower()), None)
