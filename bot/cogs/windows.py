@@ -33,6 +33,59 @@ SLOT_EMOJI = {"morning": "\U0001f305", "afternoon": "☀️", "evening": "\U0001
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
+def format_tag_breakdown(rows: list[dict], top_n: int = 2) -> str:
+    if not rows:
+        return ""
+    tagged = [r for r in rows if r.get("tag_name") is not None]
+    if not tagged:
+        return ""
+    counts: dict[tuple[str, str], set[int]] = {}
+    for r in tagged:
+        key = (r["category"], r["tag_name"])
+        counts.setdefault(key, set()).add(r["user_id"])
+    by_cat: dict[str, list[tuple[str, int]]] = {}
+    for (cat, name), users in counts.items():
+        by_cat.setdefault(cat, []).append((name, len(users)))
+    for cat in by_cat:
+        by_cat[cat].sort(key=lambda x: x[1], reverse=True)
+    parts = []
+    for cat in ["system", "tone", "setting"]:
+        for name, count in by_cat.get(cat, [])[:top_n]:
+            parts.append(f"{name} ×{count}")
+    return "  ".join(parts)
+
+
+def format_slot_demand(
+    rows: list[dict],
+) -> dict[str, list[tuple[str, int]] | int]:
+    result: dict[str, list[tuple[str, int]] | int] = {
+        "system": [],
+        "tone": [],
+        "setting": [],
+        "no_pref": 0,
+    }
+    no_pref_users: set[int] = set()
+    tagged_users: set[int] = set()
+    counts: dict[tuple[str, str], set[int]] = {}
+    for r in rows:
+        if r.get("tag_name") is None:
+            no_pref_users.add(r["user_id"])
+        else:
+            tagged_users.add(r["user_id"])
+            key = (r["category"], r["tag_name"])
+            counts.setdefault(key, set()).add(r["user_id"])
+    pure_no_pref = no_pref_users - tagged_users
+    result["no_pref"] = len(pure_no_pref)
+    by_cat: dict[str, list[tuple[str, int]]] = {}
+    for (cat, name), users in counts.items():
+        by_cat.setdefault(cat, []).append((name, len(users)))
+    for cat in ["system", "tone", "setting"]:
+        items = by_cat.get(cat, [])
+        items.sort(key=lambda x: x[1], reverse=True)
+        result[cat] = items
+    return result
+
+
 class WindowsView(discord.ui.LayoutView):
     """Top viable windows with Post Game buttons."""
 
@@ -65,6 +118,20 @@ class WindowsView(discord.ui.LayoutView):
             evening_end=self.config["evening_end"],
         )
         server_tz = self.config["timezone"]
+
+        prefs_enabled = await queries.is_feature_enabled(
+            self.bot_ref.db, self.guild_id, "game_preferences"
+        )
+        tag_breakdown_data = {}
+        if prefs_enabled and self.windows:
+            dates = [w["date"] for w in self.windows]
+            if dates:
+                raw = await queries.get_window_tag_breakdown(
+                    self.bot_ref.db, self.guild_id, min(dates), max(dates)
+                )
+                for r in raw:
+                    key = (r["date"], r["block"])
+                    tag_breakdown_data.setdefault(key, []).append(r)
 
         viable = [w for w in self.windows if w["count"] >= self.threshold]
         top = viable[:5]
@@ -102,7 +169,6 @@ class WindowsView(discord.ui.LayoutView):
             self.add_item(c)
             return
 
-        # Build sections for top viable windows
         sections = []
         for w in top:
             d = datetime.date.fromisoformat(w["date"])
@@ -110,6 +176,13 @@ class WindowsView(discord.ui.LayoutView):
             s_ts = utc_to_discord_timestamp(start_dt, "F")
             e_ts = utc_to_discord_timestamp(end_dt, "t")
             bar = format_bar(w["count"], top[0]["count"])
+
+            tag_line = ""
+            if prefs_enabled:
+                window_rows = tag_breakdown_data.get((w["date"], w["block"]), [])
+                tag_line = format_tag_breakdown(window_rows)
+                if tag_line:
+                    tag_line = f"\n{tag_line}"
 
             post_btn = discord.ui.Button(
                 label="\U0001f3b2 Post Game",
@@ -122,7 +195,7 @@ class WindowsView(discord.ui.LayoutView):
                     f"{SLOT_EMOJI[w['block']]} **{d.strftime('%A')} {ordinal(d.day)}**\n"
                     f"{s_ts} to {e_ts}\n"
                     f"**{w['count']} players** could fill your table\n"
-                    f"{bar}"
+                    f"{bar}{tag_line}"
                 ),
                 accessory=post_btn,
             )
@@ -140,7 +213,6 @@ class WindowsView(discord.ui.LayoutView):
         )
         self.add_item(c)
 
-        # Attach callbacks
         for section, date_str, block in sections:
             section.accessory.callback = self._make_post_game(date_str, block)
 
@@ -830,17 +902,53 @@ class WindowsCog(commands.Cog):
             )
             return
 
-        mentions = []
+        prefs_enabled = await queries.is_feature_enabled(
+            self.bot.db, interaction.guild_id, "game_preferences"
+        )
+
+        player_tags_map: dict[int, list[dict]] = {}
+        demand_text = ""
+        if prefs_enabled:
+            slot_rows = await queries.get_slot_tag_breakdown(
+                self.bot.db, interaction.guild_id, day, block.value
+            )
+            for r in slot_rows:
+                player_tags_map.setdefault(r["user_id"], []).append(r)
+            demand = format_slot_demand(slot_rows)
+            cat_labels = {
+                "system": "\U0001f3b2 System",
+                "tone": "\U0001f3ad Tone",
+                "setting": "\U0001f30d Setting",
+            }
+            demand_parts = []
+            for cat in ["system", "tone", "setting"]:
+                items = demand.get(cat, [])
+                if items:
+                    entries = ", ".join(f"{n} ×{c}" for n, c in items[:5])
+                    demand_parts.append(f"**{cat_labels[cat]}**: {entries}")
+            if demand_parts:
+                no_pref = demand.get("no_pref", 0)
+                np_str = f"\n*{no_pref} open to anything*" if no_pref else ""
+                demand_text = "\n\n" + "\n".join(demand_parts) + np_str
+
+        lines = []
         for u in users:
             member = interaction.guild.get_member(u["user_id"])
-            if member:
-                mentions.append(member.display_name)
-            else:
-                mentions.append(f"User {u['user_id']}")
+            name = member.display_name if member else f"User {u['user_id']}"
+            tag_str = ""
+            if prefs_enabled:
+                ptags = player_tags_map.get(u["user_id"], [])
+                named = [t for t in ptags if t.get("tag_name")]
+                if named:
+                    tag_str = " — " + ", ".join(t["tag_name"] for t in named[:6])
+                else:
+                    tag_str = " — *no pref*"
+            lines.append(f"• {name}{tag_str}")
 
         await interaction.response.send_message(
             f"**{day} · {BLOCK_LABELS[block.value]}** — {len(users)} available:\n"
-            + ", ".join(mentions),
+            + "\n".join(lines)
+            + demand_text,
             ephemeral=True,
         )
 
