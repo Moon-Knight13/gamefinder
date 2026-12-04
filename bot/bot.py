@@ -31,6 +31,7 @@ class GameFinder(commands.Bot):
             "bot.cogs.admin",
             "bot.cogs.settings",
             "bot.cogs.tags",
+            "bot.cogs.calendar",
         ]
         for module in cog_modules:
             try:

@@ -234,12 +234,28 @@ class CalendarGrid(discord.ui.LayoutView):
     def _make_toggle(self, date_str: str, block: str, is_on: bool):
         async def callback(interaction: discord.Interaction) -> None:
             if is_on:
-                await queries.delete_availability(
-                    self.db, self.guild_id, self.user_id, date_str, block
+                source = await queries.get_availability_source(
+                    self.db, self.guild_id, self.user_id,
+                    date_str, block,
                 )
+                if source == "calendar":
+                    await queries.delete_calendar_availability(
+                        self.db, self.guild_id, self.user_id,
+                        date_str, block,
+                    )
+                    await queries.upsert_availability_with_source(
+                        self.db, self.guild_id, self.user_id,
+                        date_str, block, "suppressed",
+                    )
+                else:
+                    await queries.delete_availability(
+                        self.db, self.guild_id, self.user_id,
+                        date_str, block,
+                    )
             else:
-                await queries.upsert_availability(
-                    self.db, self.guild_id, self.user_id, date_str, block
+                await queries.upsert_availability_with_source(
+                    self.db, self.guild_id, self.user_id,
+                    date_str, block, "manual",
                 )
             await self.build()
             await interaction.response.edit_message(view=self)
@@ -266,7 +282,11 @@ class CalendarGrid(discord.ui.LayoutView):
             today.isoformat(),
             (today + datetime.timedelta(days=180)).isoformat(),
         )
-        self.available = {(r["date"], r["block"]) for r in all_rows}
+        self.available = {
+            (r["date"], r["block"])
+            for r in all_rows
+            if r.get("source") != "suppressed"
+        }
         recurring_rows = await queries.get_user_recurring(self.db, self.guild_id, self.user_id)
         self.recurring = {(r["weekday"], r["block"]) for r in recurring_rows}
 
@@ -908,62 +928,44 @@ class AvailabilityCog(commands.Cog):
             f"Marked **{day.name} {SLOT_LABEL[block.value]}** for {count} weeks.", ephemeral=True
         )
 
-    @app_commands.command(name="available-import", description="Import availability from .ics file")
+    @app_commands.command(
+        name="available-import",
+        description="Import availability from .ics file (events = busy)",
+    )
     @require_feature("availability")
     async def available_import(
         self, interaction: discord.Interaction, file: discord.Attachment
     ) -> None:
         if not file.filename.endswith(".ics"):
-            await interaction.response.send_message("Please attach an .ics file.", ephemeral=True)
+            await interaction.response.send_message(
+                "Please attach an .ics file.", ephemeral=True
+            )
             return
         await interaction.response.defer(ephemeral=True)
         data = await file.read()
-        try:
-            from icalendar import Calendar
-        except ImportError:
-            await interaction.followup.send("icalendar library not available.")
-            return
-        cal = Calendar.from_ical(data)
-        config = await get_guild_config(self.bot.db, interaction.guild_id)
-        bc = make_block_config(config)
-        server_tz = ZoneInfo(config["timezone"])
-        count = 0
-        for component in cal.walk():
-            if component.name not in ("VFREEBUSY", "VEVENT"):
-                continue
-            dtstart = component.get("dtstart")
-            dtend = component.get("dtend")
-            if not dtstart or not dtend:
-                continue
-            start_dt, end_dt = dtstart.dt, dtend.dt
-            if isinstance(start_dt, datetime.date) and not isinstance(start_dt, datetime.datetime):
-                start_dt = datetime.datetime.combine(start_dt, datetime.time.min, tzinfo=server_tz)
-                end_dt = datetime.datetime.combine(end_dt, datetime.time.max, tzinfo=server_tz)
-            if start_dt.tzinfo is None:
-                start_dt = start_dt.replace(tzinfo=server_tz)
-            if end_dt.tzinfo is None:
-                end_dt = end_dt.replace(tzinfo=server_tz)
-            local_start = start_dt.astimezone(server_tz)
-            local_end = end_dt.astimezone(server_tz)
-            current = local_start.date()
-            while current <= local_end.date():
-                for bn in BLOCK_ORDER:
-                    bsh = getattr(bc, f"{bn}_start")
-                    beh = getattr(bc, f"{bn}_end")
-                    bs = datetime.datetime.combine(current, datetime.time(bsh), tzinfo=server_tz)
-                    be = datetime.datetime.combine(current, datetime.time(beh), tzinfo=server_tz)
-                    if local_start <= bs and local_end >= be:
-                        await queries.upsert_availability(
-                            self.bot.db,
-                            interaction.guild_id,
-                            interaction.user.id,
-                            current.isoformat(),
-                            bn,
-                        )
-                        count += 1
-                current += datetime.timedelta(days=1)
-        await interaction.followup.send(f"Imported {count} blocks from calendar.")
 
+        from bot.utils.calendar_sync import sync_calendar
+
+        config = await get_guild_config(
+            self.bot.db, interaction.guild_id
+        )
+        bc = make_block_config(config)
+        forecast = config["forecast_weeks"] * 7
+
+        result = await sync_calendar(
+            self.bot.db,
+            interaction.guild_id,
+            interaction.user.id,
+            data,
+            config["timezone"],
+            bc,
+            forecast_days=forecast,
+        )
+        await interaction.followup.send(
+            f"Imported: {result.blocks_synced} free blocks, "
+            f"{result.blocks_busy} busy.",
+            ephemeral=True,
+        )
 
 async def setup(bot: GameFinder) -> None:
     await bot.add_cog(AvailabilityCog(bot))

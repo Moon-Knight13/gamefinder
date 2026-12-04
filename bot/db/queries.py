@@ -127,6 +127,7 @@ async def get_availability_counts(
         SELECT date, block, COUNT(DISTINCT user_id) as count
         FROM availability
         WHERE guild_id = ? AND date >= ? AND date <= ?
+            AND source != 'suppressed'
         GROUP BY date, block
         ORDER BY count DESC, date, block
         """,
@@ -137,7 +138,9 @@ async def get_availability_counts(
 
 async def get_available_users(db: Database, guild_id: int, date: str, block: str) -> list[dict]:
     rows = await db.fetch_all(
-        "SELECT DISTINCT user_id FROM availability WHERE guild_id = ? AND date = ? AND block = ?",
+        "SELECT DISTINCT user_id FROM availability"
+        " WHERE guild_id = ? AND date = ? AND block = ?"
+        " AND source != 'suppressed'",
         (guild_id, date, block),
     )
     return [dict(r) for r in rows]
@@ -146,7 +149,8 @@ async def get_available_users(db: Database, guild_id: int, date: str, block: str
 async def count_respondents(db: Database, guild_id: int, date_from: str, date_to: str) -> int:
     row = await db.fetch_one(
         "SELECT COUNT(DISTINCT user_id) as count FROM availability"
-        " WHERE guild_id = ? AND date >= ? AND date <= ?",
+        " WHERE guild_id = ? AND date >= ? AND date <= ?"
+        " AND source != 'suppressed'",
         (guild_id, date_from, date_to),
     )
     return row["count"] if row else 0
@@ -935,3 +939,105 @@ async def get_guild_stats(db: Database, guild_id: int, date_from: str, date_to: 
         "top_windows": top_windows[:3],
         "games_count": games["count"] if games else 0,
     }
+
+
+# --- Calendar subscriptions ---
+
+
+async def upsert_availability_with_source(
+    db: Database,
+    guild_id: int,
+    user_id: int,
+    date: str,
+    block: str,
+    source: str = "manual",
+) -> None:
+    await ensure_guild(db, guild_id)
+    await ensure_user(db, user_id)
+    await db.execute(
+        "INSERT INTO availability (guild_id, user_id, date, block, source)"
+        " VALUES (?, ?, ?, ?, ?)"
+        " ON CONFLICT (guild_id, user_id, date, block)"
+        " DO UPDATE SET source = excluded.source",
+        (guild_id, user_id, date, block, source),
+    )
+
+
+async def delete_calendar_availability(
+    db: Database, guild_id: int, user_id: int, date: str, block: str
+) -> None:
+    await db.execute(
+        "DELETE FROM availability"
+        " WHERE guild_id = ? AND user_id = ? AND date = ? AND block = ?"
+        " AND source = 'calendar'",
+        (guild_id, user_id, date, block),
+    )
+
+
+async def get_availability_source(
+    db: Database, guild_id: int, user_id: int, date: str, block: str
+) -> str | None:
+    row = await db.fetch_one(
+        "SELECT source FROM availability"
+        " WHERE guild_id = ? AND user_id = ? AND date = ? AND block = ?",
+        (guild_id, user_id, date, block),
+    )
+    return row["source"] if row else None
+
+
+async def upsert_subscription(
+    db: Database, guild_id: int, user_id: int, url: str
+) -> None:
+    await ensure_guild(db, guild_id)
+    await ensure_user(db, user_id)
+    await db.execute(
+        "INSERT INTO calendar_subscriptions (guild_id, user_id, url)"
+        " VALUES (?, ?, ?)"
+        " ON CONFLICT (guild_id, user_id)"
+        " DO UPDATE SET url = excluded.url, enabled = 1,"
+        " last_error = NULL",
+        (guild_id, user_id, url),
+    )
+
+
+async def get_subscription(
+    db: Database, guild_id: int, user_id: int
+) -> dict | None:
+    row = await db.fetch_one(
+        "SELECT * FROM calendar_subscriptions"
+        " WHERE guild_id = ? AND user_id = ?",
+        (guild_id, user_id),
+    )
+    return dict(row) if row else None
+
+
+async def get_all_enabled_subscriptions(db: Database) -> list[dict]:
+    rows = await db.fetch_all(
+        "SELECT * FROM calendar_subscriptions WHERE enabled = 1"
+    )
+    return [dict(r) for r in rows]
+
+
+async def disable_subscription(
+    db: Database, guild_id: int, user_id: int
+) -> None:
+    await db.execute(
+        "UPDATE calendar_subscriptions SET enabled = 0"
+        " WHERE guild_id = ? AND user_id = ?",
+        (guild_id, user_id),
+    )
+
+
+async def update_subscription_status(
+    db: Database,
+    guild_id: int,
+    user_id: int,
+    last_sync: str | None,
+    last_error: str | None,
+) -> None:
+    await db.execute(
+        "UPDATE calendar_subscriptions"
+        " SET last_sync = ?, last_error = ?"
+        " WHERE guild_id = ? AND user_id = ?",
+        (last_sync, last_error, guild_id, user_id),
+    )

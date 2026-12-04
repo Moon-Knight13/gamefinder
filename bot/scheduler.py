@@ -53,6 +53,15 @@ def setup_scheduler(bot: GameFinder) -> AsyncIOScheduler:
         replace_existing=True,
     )
 
+    scheduler.add_job(
+        _sync_calendars,
+        "interval",
+        hours=4,
+        args=[bot],
+        id="sync_calendars",
+        replace_existing=True,
+    )
+
     return scheduler
 
 
@@ -191,3 +200,70 @@ async def _update_widgets(bot: GameFinder) -> None:
                 log.debug("Updated widget for guild %s", guild.name)
         except Exception:
             log.exception("Failed to update widget for guild %d", guild.id)
+
+
+async def _sync_calendars(bot: GameFinder) -> None:
+    """Fetch .ics URLs and sync availability for all subscribed users."""
+    from bot.db import queries
+    from bot.utils.calendar_sync import (
+        CalendarFetchError,
+        fetch_ics,
+        sync_calendar,
+    )
+    from bot.utils.formatting import make_block_config
+
+    subs = await queries.get_all_enabled_subscriptions(bot.db)
+    if not subs:
+        return
+
+    log.info("Calendar sync: %d subscriptions", len(subs))
+
+    for sub in subs:
+        try:
+            config = await queries.get_guild_config(
+                bot.db, sub["guild_id"]
+            )
+            if not config:
+                continue
+
+            ics_data = await fetch_ics(sub["url"])
+            bc = make_block_config(config)
+            forecast = config["forecast_weeks"] * 7
+
+            result = await sync_calendar(
+                bot.db,
+                sub["guild_id"],
+                sub["user_id"],
+                ics_data,
+                config["timezone"],
+                bc,
+                forecast_days=forecast,
+            )
+
+            now = datetime.datetime.now(datetime.UTC).isoformat()
+            await queries.update_subscription_status(
+                bot.db, sub["guild_id"], sub["user_id"],
+                now, None,
+            )
+            log.info(
+                "Synced calendar for user %d in guild %d: "
+                "%d free, %d busy",
+                sub["user_id"],
+                sub["guild_id"],
+                result.blocks_synced,
+                result.blocks_busy,
+            )
+        except CalendarFetchError as e:
+            await queries.update_subscription_status(
+                bot.db, sub["guild_id"], sub["user_id"],
+                sub.get("last_sync"), str(e),
+            )
+            log.warning(
+                "Calendar fetch failed for user %d: %s",
+                sub["user_id"], e,
+            )
+        except Exception:
+            log.exception(
+                "Calendar sync failed for user %d in guild %d",
+                sub["user_id"], sub["guild_id"],
+            )
