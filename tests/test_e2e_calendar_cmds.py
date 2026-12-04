@@ -1,7 +1,8 @@
 """E2E tests for /calendar-sync url, stop, status + SSRF protection."""
 
-import pytest
 from unittest.mock import AsyncMock, patch
+
+import pytest
 
 from bot.cogs.calendar import calendar_sync_status, calendar_sync_stop, calendar_sync_url
 from bot.db import queries

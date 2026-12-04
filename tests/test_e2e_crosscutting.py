@@ -92,7 +92,10 @@ async def test_all_gated_commands_reject_when_disabled(harness):
         cmd = getattr(cog, cmd_name)
         inter = harness.interaction(guild, USER)
         if cmd_name in ("game_cancel", "campaign_pause"):
-            await cmd.callback(cog, inter, game_id=1) if "game" in cmd_name else await cmd.callback(cog, inter, campaign_id=1)
+            if "game" in cmd_name:
+                await cmd.callback(cog, inter, game_id=1)
+            else:
+                await cmd.callback(cog, inter, campaign_id=1)
         elif cmd_name == "whofree":
             await cmd.callback(cog, inter, day="2026-12-20", block=MockChoice("Morning", "morning"))
         else:

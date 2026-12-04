@@ -3,7 +3,7 @@ import datetime
 import pytest
 
 from bot.db import queries
-from bot.utils.calendar_sync import SyncResult, generate_test_ics, sync_calendar
+from bot.utils.calendar_sync import generate_test_ics, sync_calendar
 from bot.utils.time_blocks import BlockConfig
 
 GUILD = 1
@@ -50,7 +50,7 @@ async def test_sync_busy_event_blocks_slot(seeded):
             "tz": SERVER_TZ,
         },
     ])
-    result = await sync_calendar(
+    await sync_calendar(
         seeded, GUILD, USER, ics, SERVER_TZ, BC, forecast_days=1
     )
     avail = await queries.get_user_availability(
@@ -72,7 +72,7 @@ async def test_sync_allday_event_blocks_all(seeded):
             "all_day": True,
         },
     ])
-    result = await sync_calendar(
+    await sync_calendar(
         seeded, GUILD, USER, ics, SERVER_TZ, BC, forecast_days=1
     )
     avail = await queries.get_user_availability(
@@ -94,7 +94,7 @@ async def test_sync_skips_manual_blocks(seeded):
             "tz": SERVER_TZ,
         },
     ])
-    result = await sync_calendar(
+    await sync_calendar(
         seeded, GUILD, USER, ics, SERVER_TZ, BC, forecast_days=1
     )
     avail = await queries.get_user_availability(
@@ -133,7 +133,7 @@ async def test_sync_respects_server_timezone(seeded):
             "tz": "UTC",
         },
     ])
-    result = await sync_calendar(
+    await sync_calendar(
         seeded, GUILD, USER, ics, SERVER_TZ, BC, forecast_days=1
     )
     avail = await queries.get_user_availability(
@@ -156,7 +156,7 @@ async def test_sync_removes_stale_calendar_blocks(seeded):
             "tz": SERVER_TZ,
         },
     ])
-    result = await sync_calendar(
+    await sync_calendar(
         seeded, GUILD, USER, ics, SERVER_TZ, BC, forecast_days=1
     )
     avail = await queries.get_user_availability(
