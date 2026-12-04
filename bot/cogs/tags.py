@@ -169,14 +169,25 @@ class CatalogPickerView(discord.ui.LayoutView):
                     if tid:
                         created += 1
 
-        await interaction.response.edit_message(
-            content=f"Saved {created} new tags. Players will see these in `/available`.",
-            view=None,
-        )
+        total = sum(len(s) for s in self.selected.values())
+        done_view = discord.ui.LayoutView()
+        done_view.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(
+                f"✅ **Saved {created} new tags** ({total} total).\n"
+                f"Players will see these in `/available`.\n"
+                f"Use `/tags list` to review, `/tags add` or `/tags remove` to adjust."
+            ),
+            accent_colour=discord.Colour.green(),
+        ))
+        await interaction.response.edit_message(view=done_view)
         self.stop()
 
     async def _on_cancel(self, interaction: discord.Interaction) -> None:
-        await interaction.response.edit_message(content="Cancelled.", view=None)
+        cancel_view = discord.ui.LayoutView()
+        cancel_view.add_item(discord.ui.Container(
+            discord.ui.TextDisplay("Cancelled."),
+        ))
+        await interaction.response.edit_message(view=cancel_view)
         self.stop()
 
 
