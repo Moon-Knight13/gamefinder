@@ -15,6 +15,7 @@ dependencies = [
     "APScheduler>=3.10.0",
     "icalendar>=6.0.0",
     "python-dotenv>=1.0.0",
+    "rapidfuzz>=3.10.0",
 ]
 
 [project.optional-dependencies]
