@@ -123,6 +123,13 @@ class CalendarGrid(discord.ui.LayoutView):
         )
         clear_btn.callback = self._clear_all
 
+        edit_prefs_btn = discord.ui.Button(
+            label="Edit preferences",
+            style=discord.ButtonStyle.grey,
+            custom_id=f"g:eprefs:{self.guild_id}:{self.user_id}",
+        )
+        edit_prefs_btn.callback = self._edit_preferences
+
         # Select menu: custom hours or recurring for a day
         action_options = []
         for d in days:
@@ -169,14 +176,37 @@ class CalendarGrid(discord.ui.LayoutView):
             accent_colour=discord.Colour.green(),
         )
 
+        # Footer: show player's preference tags if any
+        prefs_enabled = await queries.is_feature_enabled(
+            self.db, self.guild_id, "game_preferences"
+        )
+        footer_parts = [f"{week_count} this week · {total} total"]
+        if prefs_enabled:
+            player_tags = await queries.get_player_tags(
+                self.db, self.guild_id, self.user_id
+            )
+            if player_tags:
+                cat_emojis = {"system": "\U0001f3b2", "tone": "\U0001f3ad", "setting": "\U0001f30d"}
+                tag_strs = [
+                    f"{cat_emojis.get(t['category'], '')} {t['name']}"
+                    for t in player_tags
+                ]
+                footer_parts.append(" · ".join(tag_strs))
+
         # Container 2: 3 days + action select + nav
-        c2 = discord.ui.Container(
+        c2_items = [
             day_rows[4],
             day_rows[5],
             day_rows[6],
             discord.ui.ActionRow(action_select),
             discord.ui.ActionRow(prev_btn, next_btn, sync_btn, clear_btn),
+        ]
+        if prefs_enabled:
+            c2_items.append(discord.ui.ActionRow(edit_prefs_btn))
+        c2_items.append(
+            discord.ui.TextDisplay(" · ".join(footer_parts))
         )
+        c2 = discord.ui.Container(*c2_items)
 
         self.add_item(c1)
         self.add_item(c2)
@@ -270,6 +300,17 @@ class CalendarGrid(discord.ui.LayoutView):
             "\U0001f4c5 Calendar sync coming soon! Use `/available-import` with .ics for now.",
             ephemeral=True,
         )
+
+    async def _edit_preferences(self, interaction: discord.Interaction) -> None:
+        async def back_to_calendar(inter: discord.Interaction) -> None:
+            await self.build()
+            await inter.response.edit_message(view=self)
+
+        picker = PreferencePickerView(
+            self.db, self.guild_id, self.user_id, back_to_calendar
+        )
+        await picker.build()
+        await interaction.response.edit_message(view=picker)
 
 
 class RecurringEditView(discord.ui.LayoutView):
@@ -582,6 +623,161 @@ class _ConfirmClearView(discord.ui.View):
         self.stop()
 
 
+CATEGORY_LABELS = {
+    "system": "\U0001f3b2 System",
+    "tone": "\U0001f3ad Tone",
+    "setting": "\U0001f30d Setting",
+}
+CATEGORY_ORDER = ["system", "tone", "setting"]
+
+
+class AddTagModal(discord.ui.Modal, title="Add a game preference"):
+    tag_name = discord.ui.TextInput(
+        label="Name", placeholder="e.g. D&D 5e, Grimdark, Star Wars", max_length=50
+    )
+    tag_category = discord.ui.TextInput(
+        label="Category (system, tone, or setting)",
+        placeholder="system",
+        max_length=7,
+    )
+
+    def __init__(self, picker_view: "PreferencePickerView") -> None:
+        super().__init__()
+        self.picker_view = picker_view
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        cat = self.tag_category.value.strip().lower()
+        name = self.tag_name.value.strip()
+        if cat not in CATEGORY_ORDER:
+            await interaction.response.send_message(
+                "Category must be `system`, `tone`, or `setting`.", ephemeral=True
+            )
+            return
+        tid = await queries.create_tag(
+            self.picker_view.db,
+            self.picker_view.guild_id,
+            cat,
+            name,
+            self.picker_view.user_id,
+        )
+        if tid:
+            self.picker_view.selected.add(tid)
+        await self.picker_view.build()
+        await interaction.response.edit_message(view=self.picker_view)
+
+
+class PreferencePickerView(discord.ui.LayoutView):
+    """Three rows of preference pills: System, Tone, Setting."""
+
+    def __init__(self, db, guild_id: int, user_id: int, on_done) -> None:
+        super().__init__(timeout=600)
+        self.db = db
+        self.guild_id = guild_id
+        self.user_id = user_id
+        self.on_done = on_done
+        self.selected: set[int] = set()
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
+        error_id = make_error_id()
+        log.exception("Preference picker error [%s]", error_id, exc_info=error)
+        await send_safe_error(interaction, error_id)
+
+    async def build(self) -> None:
+        self.clear_items()
+        existing = await queries.get_player_tags(self.db, self.guild_id, self.user_id)
+        if existing and not self.selected:
+            self.selected = {t["id"] for t in existing}
+
+        header = discord.ui.TextDisplay(
+            "\U0001f3b2 **What kind of games do you enjoy?**\n"
+            "Tap any that apply. Helps DMs plan games the group wants."
+        )
+        items = [header]
+
+        for cat in CATEGORY_ORDER:
+            tags = await queries.get_tags(self.db, self.guild_id, cat)
+            label = CATEGORY_LABELS[cat]
+            if not tags:
+                items.append(
+                    discord.ui.TextDisplay(f"{label} — *none yet, use + Add*")
+                )
+                continue
+            items.append(discord.ui.TextDisplay(f"**{label}**"))
+            row_btns = []
+            for tag in tags[:10]:
+                is_sel = tag["id"] in self.selected
+                btn = discord.ui.Button(
+                    label=("✓ " if is_sel else "") + tag["name"],
+                    style=discord.ButtonStyle.primary if is_sel else discord.ButtonStyle.secondary,
+                    custom_id=f"pref:tog:{self.guild_id}:{self.user_id}:{tag['id']}",
+                )
+                btn.callback = self._make_toggle(tag["id"])
+                row_btns.append(btn)
+                if len(row_btns) == 5:
+                    items.append(discord.ui.ActionRow(*row_btns))
+                    row_btns = []
+            if row_btns:
+                items.append(discord.ui.ActionRow(*row_btns))
+
+        next_btn = discord.ui.Button(
+            label="Next: Set Availability ›",
+            style=discord.ButtonStyle.green,
+            custom_id=f"pref:next:{self.guild_id}:{self.user_id}",
+        )
+        next_btn.callback = self._on_next
+
+        add_btn = discord.ui.Button(
+            label="+ Add",
+            style=discord.ButtonStyle.secondary,
+            custom_id=f"pref:add:{self.guild_id}:{self.user_id}",
+        )
+        add_btn.callback = self._on_add
+
+        skip_btn = discord.ui.Button(
+            label="Skip",
+            style=discord.ButtonStyle.secondary,
+            custom_id=f"pref:skip:{self.guild_id}:{self.user_id}",
+        )
+        skip_btn.callback = self._on_skip
+
+        sel_count = len(self.selected)
+        items.append(discord.ui.ActionRow(next_btn, add_btn, skip_btn))
+        items.append(
+            discord.ui.TextDisplay(f"*{sel_count} selected · Tap to toggle*")
+        )
+
+        c = discord.ui.Container(*items, accent_colour=discord.Colour.blurple())
+        self.add_item(c)
+
+    def _make_toggle(self, tag_id: int):
+        async def callback(interaction: discord.Interaction) -> None:
+            if tag_id in self.selected:
+                self.selected.discard(tag_id)
+            else:
+                self.selected.add(tag_id)
+            await self.build()
+            await interaction.response.edit_message(view=self)
+        return callback
+
+    async def _on_next(self, interaction: discord.Interaction) -> None:
+        await queries.set_player_tags(
+            self.db, self.guild_id, self.user_id, list(self.selected)
+        )
+        await queries.set_dm_pref(
+            self.db, self.guild_id, self.user_id, "prefs_prompted", "1"
+        )
+        await self.on_done(interaction)
+
+    async def _on_add(self, interaction: discord.Interaction) -> None:
+        await interaction.response.send_modal(AddTagModal(self))
+
+    async def _on_skip(self, interaction: discord.Interaction) -> None:
+        await queries.set_dm_pref(
+            self.db, self.guild_id, self.user_id, "prefs_prompted", "1"
+        )
+        await self.on_done(interaction)
+
+
 class AvailabilityCog(commands.Cog):
     def __init__(self, bot: GameFinder) -> None:
         self.bot = bot
@@ -591,13 +787,26 @@ class AvailabilityCog(commands.Cog):
     )
     @require_feature("availability")
     async def available(self, interaction: discord.Interaction) -> None:
-        view = CalendarGrid(
-            db=self.bot.db,
-            guild_id=interaction.guild_id,
-            user_id=interaction.user.id,
-        )
-        await view.build()
-        await interaction.response.send_message(view=view, ephemeral=True)
+        guild_id = interaction.guild_id
+        user_id = interaction.user.id
+        db = self.bot.db
+
+        prefs_enabled = await queries.is_feature_enabled(db, guild_id, "game_preferences")
+        prompted = await queries.get_dm_pref(db, guild_id, user_id, "prefs_prompted")
+
+        if prefs_enabled and prompted is None:
+            async def show_calendar(inter: discord.Interaction) -> None:
+                view = CalendarGrid(db=db, guild_id=guild_id, user_id=user_id)
+                await view.build()
+                await inter.response.edit_message(view=view)
+
+            picker = PreferencePickerView(db, guild_id, user_id, show_calendar)
+            await picker.build()
+            await interaction.response.send_message(view=picker, ephemeral=True)
+        else:
+            view = CalendarGrid(db=db, guild_id=guild_id, user_id=user_id)
+            await view.build()
+            await interaction.response.send_message(view=view, ephemeral=True)
 
     @app_commands.command(name="available-clear", description="Clear all your availability data")
     @require_feature("availability")
