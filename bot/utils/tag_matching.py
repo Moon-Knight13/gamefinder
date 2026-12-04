@@ -34,10 +34,11 @@ def load_catalog(path: str) -> dict:
         return {"system": [], "tone": [], "setting": [], "_meta": {"defaults": {}}}
 
 
-def build_alias_index(catalog: dict) -> dict[str, str]:
+def build_alias_index(catalog: dict, category: str | None = None) -> dict[str, str]:
     index: dict[str, str] = {}
-    for category in ("system", "tone", "setting"):
-        for entry in catalog.get(category, []):
+    categories = (category,) if category else ("system", "tone", "setting")
+    for cat in categories:
+        for entry in catalog.get(cat, []):
             if not isinstance(entry, dict):
                 continue
             canonical = entry["name"]

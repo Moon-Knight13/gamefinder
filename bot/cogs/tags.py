@@ -28,6 +28,9 @@ log = logging.getLogger(__name__)
 CATALOG_PATH = str(Path(__file__).resolve().parent.parent / "data" / "ttrpg_catalog.json")
 CATALOG = load_catalog(CATALOG_PATH)
 ALIAS_INDEX = build_alias_index(CATALOG)
+ALIAS_INDEX_BY_CAT = {
+    cat: build_alias_index(CATALOG, cat) for cat in ("system", "tone", "setting")
+}
 
 CATEGORY_LABELS = {
     "system": "\U0001f3b2 System",
@@ -237,7 +240,8 @@ class AdminAddTagModal(discord.ui.Modal, title="Add a custom tag"):
             self.picker_view.db, self.picker_view.guild_id, cat
         )]
         catalog_names = get_catalog_names(CATALOG, cat)
-        match_name, score = find_tag_match(name, existing, catalog_names, ALIAS_INDEX)
+        cat_aliases = ALIAS_INDEX_BY_CAT.get(cat, {})
+        match_name, score = find_tag_match(name, existing, catalog_names, cat_aliases)
 
         if match_name and score >= MATCH_THRESHOLD:
             name = match_name
@@ -321,7 +325,7 @@ async def tags_add(
 
     existing = [t["name"] for t in await queries.get_tags(bot.db, interaction.guild_id, cat)]
     catalog_names = get_catalog_names(CATALOG, cat)
-    match_name, score = find_tag_match(name, existing, catalog_names, ALIAS_INDEX)
+    match_name, score = find_tag_match(name, existing, catalog_names, ALIAS_INDEX_BY_CAT.get(cat, {}))
 
     if match_name and score >= MATCH_THRESHOLD:
         if match_name.lower() in {n.lower() for n in existing}:
@@ -409,7 +413,7 @@ async def tags_rename(interaction: discord.Interaction, tag_id: int, name: str) 
 
     existing = [t["name"] for t in await queries.get_tags(bot.db, interaction.guild_id, tag["category"])]
     catalog_names = get_catalog_names(CATALOG, tag["category"])
-    match_name, score = find_tag_match(name, existing, catalog_names, ALIAS_INDEX)
+    match_name, score = find_tag_match(name, existing, catalog_names, ALIAS_INDEX_BY_CAT.get(tag["category"], {}))
 
     if match_name and score >= MATCH_THRESHOLD and match_name.lower() != tag["name"].lower():
         if match_name.lower() in {n.lower() for n in existing}:

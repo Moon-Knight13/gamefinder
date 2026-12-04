@@ -646,7 +646,7 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
         self.picker_view = picker_view
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
-        from bot.cogs.tags import ALIAS_INDEX, CATALOG
+        from bot.cogs.tags import ALIAS_INDEX_BY_CAT, CATALOG
         from bot.utils.tag_matching import (
             MATCH_THRESHOLD,
             SUGGEST_THRESHOLD,
@@ -669,7 +669,7 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
         existing_tags = await queries.get_tags(db, guild_id, cat)
         existing_names = [t["name"] for t in existing_tags]
         catalog_names = get_catalog_names(CATALOG, cat)
-        match_name, score = find_tag_match(name, existing_names, catalog_names, ALIAS_INDEX)
+        match_name, score = find_tag_match(name, existing_names, catalog_names, ALIAS_INDEX_BY_CAT.get(cat, {}))
 
         if match_name and score >= MATCH_THRESHOLD:
             tag = next((t for t in existing_tags if t["name"].lower() == match_name.lower()), None)

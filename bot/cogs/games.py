@@ -342,7 +342,7 @@ class GamesCog(commands.Cog):
             player_cap=player_cap,
         )
 
-        from bot.cogs.tags import ALIAS_INDEX, CATALOG
+        from bot.cogs.tags import ALIAS_INDEX_BY_CAT, CATALOG
         from bot.utils.tag_matching import MATCH_THRESHOLD, find_tag_match, get_catalog_names
 
         game_tag_ids = []
@@ -353,7 +353,7 @@ class GamesCog(commands.Cog):
                 existing_names = [t["name"] for t in tags]
                 catalog_names = get_catalog_names(CATALOG, cat)
                 match_name, score = find_tag_match(
-                    val, existing_names, catalog_names, ALIAS_INDEX
+                    val, existing_names, catalog_names, ALIAS_INDEX_BY_CAT.get(cat, {})
                 )
                 if match_name and score >= MATCH_THRESHOLD:
                     val = match_name
