@@ -9,3 +9,10 @@ async def db():
     await database.migrate()
     yield database
     await database.close()
+
+
+@pytest.fixture
+async def harness(db):
+    from tests.cog_harness import CogHarness
+
+    return await CogHarness.create(db)
