@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends sqlite3 && rm -
 COPY bot/ bot/
 
 RUN useradd --create-home --shell /bin/bash botuser
+RUN mkdir -p /app/data && chown botuser:botuser /app/data
 USER botuser
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
