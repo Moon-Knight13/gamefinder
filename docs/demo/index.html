@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameFinder — How It Works</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --border: #dfe0e4;
+  --fg: #1a1b1e;
+  --fg-dim: #55575f;
+  --fg-muted: #8b8d96;
+  --accent: #5865f2;
+  --green: #23a559;
+  --amber: #f0a020;
+  --red: #d83c3e;
+  --dc-bg: #313338;
+  --dc-embed: #2b2d31;
+  --dc-text: #dbdee1;
+  --dc-muted: #949ba4;
+  --dc-accent: #5865f2;
+  --dc-green: #23a559;
+  --dc-border: #3f4147;
+  --dc-input: #1e1f22;
+  --dc-btn: #4e5058;
+  --cat-sys: #5865f2;
+  --cat-tone: #eb459e;
+  --cat-set: #fee75c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e0e10;
+    --surface: #1a1b1e;
+    --border: #2e3035;
+    --fg: #e4e5e8;
+    --fg-dim: #9b9da5;
+    --fg-muted: #6b6d75;
+    --accent: #7983f5;
+    --green: #2ecc71;
+    color-scheme: dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 2rem 1rem 3rem;
+}
+
+/* Header */
+.hero {
+  text-align: center;
+  padding: 3rem 0 2.5rem;
+}
+.hero-icon {
+  width: 56px; height: 56px;
+  background: var(--accent);
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+.hero-icon svg { width: 30px; height: 30px; }
+.hero h1 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  font-weight: 700;
+  margin: 0 0 0.35rem;
+  text-wrap: balance;
+}
+.hero .pitch {
+  font-size: 1.05rem;
+  color: var(--fg-dim);
+  margin: 0 0 1rem;
+}
+.hero .intro {
+  font-size: 0.88rem;
+  color: var(--fg-muted);
+  max-width: 560px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+/* Phases */
+.phase {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--fg);
+  margin: 2.5rem 0 0.75rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid var(--border);
+}
+
+/* Timeline */
+.tl { position: relative; padding-left: 2rem; }
+.tl::before {
+  content: '';
+  position: absolute;
+  left: 7px; top: 0; bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+.st { position: relative; margin-bottom: 2.25rem; }
+.st-dot {
+  position: absolute;
+  left: -2rem; top: 0.1rem;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2.5px solid var(--bg);
+  z-index: 1;
+}
+.st-dot-g { background: var(--green); }
+.st-dot-a { background: var(--amber); }
+
+.st-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.35rem;
+}
+.who {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+.who-admin { background: rgba(240,160,32,0.15); color: #c4890a; }
+.who-player { background: rgba(88,101,242,0.15); color: var(--accent); }
+.who-dm { background: rgba(35,165,89,0.15); color: var(--green); }
+.who-bot { background: rgba(148,155,164,0.15); color: var(--fg-muted); }
+.st-title { font-weight: 600; font-size: 0.92rem; }
+.st-time { font-size: 0.72rem; color: var(--fg-muted); }
+.st-narr {
+  font-size: 0.82rem;
+  color: var(--fg-dim);
+  margin-bottom: 0.65rem;
+  line-height: 1.55;
+}
+
+/* Discord mockup */
+.dc {
+  background: var(--dc-bg);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.dc-ch {
+  background: var(--dc-input);
+  padding: 0.4rem 0.7rem;
+  font-size: 0.72rem;
+  color: var(--dc-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--dc-border);
+}
+.dc-hash { font-weight: 700; opacity: 0.5; }
+.dc-b { padding: 0.65rem 0.75rem; }
+.dm { display: flex; gap: 0.65rem; align-items: flex-start; }
+.dm + .dm { margin-top: 0.6rem; }
+.av {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.7rem;
+  color: #fff;
+}
+.av-b { background: var(--dc-accent); }
+.av-u { background: #3ba55d; }
+.av-d { background: #ed4245; }
+.av-a { background: #f0a020; }
+.mb { min-width: 0; flex: 1; }
+.mn { font-weight: 600; font-size: 0.8rem; margin-bottom: 0.12rem; }
+.mn-b { color: var(--dc-accent); }
+.mn-u { color: #3ba55d; }
+.mn-d { color: #ed4245; }
+.mn-a { color: #f0a020; }
+.bdg {
+  background: var(--dc-accent);
+  color: #fff;
+  font-size: 0.52rem;
+  padding: 1px 4px;
+  border-radius: 2px;
+  margin-left: 4px;
+  vertical-align: middle;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.mt { font-size: 0.8rem; color: var(--dc-text); line-height: 1.45; }
+.sl {
+  background: rgba(88,101,242,0.15);
+  color: #8ea1ff;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+/* Embed */
+.em {
+  background: var(--dc-embed);
+  border-left: 4px solid var(--dc-accent);
+  border-radius: 4px;
+  padding: 0.55rem 0.8rem;
+  margin-top: 0.2rem;
+  max-width: 500px;
+}
+.em-g { border-left-color: var(--dc-green); }
+.em-a { border-left-color: var(--amber); }
+.em-t { font-weight: 700; font-size: 0.85rem; color: #fff; margin-bottom: 0.3rem; }
+.em-d { font-size: 0.78rem; color: var(--dc-text); line-height: 1.5; margin-bottom: 0.4rem; }
+.ef { margin-bottom: 0.45rem; }
+.efn { font-size: 0.65rem; font-weight: 700; color: var(--dc-text); margin-bottom: 0.12rem; display: flex; align-items: center; gap: 0.3rem; }
+.efv { font-size: 0.78rem; color: var(--dc-muted); line-height: 1.4; }
+.eft { font-size: 0.65rem; color: var(--dc-muted); margin-top: 0.45rem; padding-top: 0.35rem; border-top: 1px solid var(--dc-border); }
+
+/* Buttons */
+.bs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.b {
+  padding: 0.25rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border: none;
+  display: inline-block;
+}
+.b-p { background: var(--dc-accent); color: #fff; }
+.b-s { background: var(--dc-btn); color: var(--dc-text); }
+.b-g { background: var(--dc-green); color: #fff; }
+.b-sm { font-size: 0.65rem; padding: 0.18rem 0.5rem; opacity: 0.8; }
+
+/* Pills */
+.pls { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.2rem 0; }
+.pl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 2px 9px;
+  border-radius: 13px;
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+.ck { font-size: 0.55rem; }
+.pl-so { background: rgba(88,101,242,0.25); color: #a5b0ff; border: 1px solid rgba(88,101,242,0.45); }
+.pl-sf { background: var(--dc-input); color: var(--dc-muted); border: 1px solid var(--dc-border); }
+.pl-to { background: rgba(235,69,158,0.2); color: #f292c8; border: 1px solid rgba(235,69,158,0.4); }
+.pl-tf { background: var(--dc-input); color: var(--dc-muted); border: 1px solid var(--dc-border); }
+.pl-eo { background: rgba(254,231,92,0.15); color: #e8d44d; border: 1px solid rgba(254,231,92,0.35); }
+.pl-ef { background: var(--dc-input); color: var(--dc-muted); border: 1px solid var(--dc-border); }
+
+/* Tags */
+.tg { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 0.65rem; font-weight: 500; }
+.tg-s { background: rgba(88,101,242,0.25); color: #8ea1ff; }
+.tg-t { background: rgba(235,69,158,0.2); color: #f292c8; }
+.tg-e { background: rgba(254,231,92,0.15); color: #e8d44d; }
+
+/* Category dots */
+.cd { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.cd-s { background: var(--cat-sys); }
+.cd-t { background: var(--cat-tone); }
+.cd-e { background: var(--cat-set); }
+
+/* Steps indicator */
+.sps { display: flex; gap: 0.35rem; margin-bottom: 0.4rem; align-items: center; }
+.sp { display: flex; align-items: center; gap: 0.2rem; font-size: 0.62rem; font-weight: 600; color: var(--dc-muted); }
+.sp-a { color: #fff; }
+.sp-d { color: var(--dc-green); }
+.sp-n { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.55rem; background: var(--dc-btn); }
+.sp-a .sp-n { background: var(--dc-accent); }
+.sp-d .sp-n { background: var(--dc-green); }
+.sp-l { width: 12px; height: 1px; background: var(--dc-border); }
+
+/* Calendar */
+.cal { display: grid; grid-template-columns: repeat(7,1fr); gap: 2px; margin: 0.3rem 0; }
+.cal-h { font-size: 0.55rem; font-weight: 600; color: var(--dc-muted); text-align: center; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 0; }
+.cal-c { background: var(--dc-input); border-radius: 2px; text-align: center; padding: 2px; font-size: 0.6rem; color: var(--dc-muted); }
+.cal-o { background: rgba(35,165,89,0.3); color: #57d88a; }
+
+/* Bars */
+.br { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.22rem; font-size: 0.72rem; }
+.bl { color: var(--dc-text); width: 88px; flex-shrink: 0; text-align: right; font-weight: 500; }
+.bt { flex: 1; height: 12px; background: var(--dc-input); border-radius: 2px; overflow: hidden; min-width: 0; }
+.bf-s { background: var(--cat-sys); height: 100%; }
+.bf-t { background: var(--cat-tone); height: 100%; }
+.bf-e { background: var(--cat-set); height: 100%; }
+.bc { color: var(--dc-muted); font-size: 0.65rem; width: 20px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+/* Player rows */
+.pr { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.25rem; font-size: 0.75rem; color: var(--dc-text); flex-wrap: wrap; }
+.pd { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--dc-green); }
+.pn { font-weight: 500; min-width: 65px; }
+
+/* Window rows */
+.wr { display: flex; align-items: baseline; gap: 0.45rem; padding: 0.25rem 0; font-size: 0.75rem; color: var(--dc-text); flex-wrap: wrap; }
+.wd { font-weight: 600; color: #fff; min-width: 100px; }
+.wc { color: var(--dc-muted); min-width: 44px; }
+
+.mention { background: rgba(88,101,242,0.15); color: #8ea1ff; padding: 0 2px; border-radius: 3px; font-weight: 500; }
+
+/* Note */
+.note {
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.5rem 0.7rem;
+  margin-top: 0.6rem;
+  font-size: 0.75rem;
+  color: var(--fg-dim);
+  line-height: 1.5;
+}
+.note strong { color: var(--fg); }
+
+/* Fields inline */
+.flds { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.25rem; }
+.flds .ef { margin-bottom: 0; }
+
+/* Tag row under window */
+.tgr { margin: -0.1rem 0 0.35rem; display: flex; flex-wrap: wrap; gap: 0.2rem; }
+
+/* Data flow */
+.dflow {
+  font-size: 0.75rem;
+  color: var(--dc-text);
+  line-height: 1.8;
+  font-family: 'Space Grotesk', monospace;
+}
+.dflow .label { color: var(--dc-muted); font-size: 0.65rem; margin-bottom: 0.4rem; }
+.dflow .arr { color: var(--dc-muted); }
+.dflow .c-tag { color: var(--dc-accent); }
+.dflow .c-avail { color: var(--dc-green); }
+.dflow .c-admin { color: var(--amber); }
+.dflow .c-dim { color: var(--dc-muted); }
+
+/* Footer */
+footer {
+  text-align: center;
+  padding: 2rem 0 1rem;
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+}
+footer a { color: var(--accent); text-decoration: none; }
+footer a:hover { text-decoration: underline; }
+
+@media (max-width: 500px) {
+  .wrap { padding: 1.25rem 0.75rem 2rem; }
+  .hero { padding: 2rem 0 1.5rem; }
+  .tl { padding-left: 1.5rem; }
+  .st-dot { left: -1.5rem; }
+  .bl { width: 68px; font-size: 0.65rem; }
+  .pn { min-width: 50px; }
+  .wd { min-width: 85px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="hero">
+  <div class="hero-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+  </div>
+  <h1>GameFinder</h1>
+  <p class="pitch">Availability intelligence for TTRPG Discord servers</p>
+  <p class="intro">Players mark when they're free and what they enjoy. DMs see the landscape and post games that land. This walkthrough shows the full flow, from server setup to a game that fills its table.</p>
+</div>
+
+<!-- ============== PHASE 1 ============== -->
+<div class="phase">Phase 1 — Server Setup</div>
+<div class="tl">
+
+<div class="st">
+  <div class="st-dot st-dot-a"></div>
+  <div class="st-head">
+    <span class="who who-admin">Admin</span>
+    <span class="st-title">Server setup</span>
+    <span class="st-time">Day 1</span>
+  </div>
+  <p class="st-narr">Guild admin runs <span class="sl">/setup</span> after inviting GameFinder. Configures timezone, scheduling channel, and player threshold. Game preferences are on by default.</p>
+  <div class="dc">
+    <div class="dc-ch"><span class="dc-hash">#</span> bot-commands</div>
+    <div class="dc-b">
+      <div class="dm">
+        <div class="av av-a">KM</div>
+        <div class="mb">
+          <div class="mn mn-a">KnightMaster</div>
+          <div class="mt"><span class="sl">/setup</span> timezone:America/New_York channel:#game-scheduling threshold:4</div>
+        </div>
+      </div>
+      <div class="dm">
+        <div class="av av-b">GF</div>
+        <div class="mb">
+          <div class="mn mn-b">GameFinder <span class="bdg">Bot</span></div>
+          <div class="em em-g">
+            <div class="em-t">Server configured</div>
+            <div class="efv">Timezone: America/New_York<br>Channel: #game-scheduling<br>Threshold: 4 players<br>Forecast: 3 weeks<br>Game Preferences: enabled</div>
+            <div class="eft">Members can run /available to get started</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- ============== PHASE 2 ============== -->
+<div class="phase">Phase 2 — Players Set Availability + Preferences</div>
+<div class="tl">
+
+<div class="st">
+  <div class="st-dot"></div>
+  <div class="st-head">
+    <span class="who who-player">Player</span>
+    <span class="st-title">First /available — preference pills + calendar</span>
+    <span class="st-time">Day 1</span>
+  </div>
+  <p class="st-narr">Raven runs <span class="sl">/available</span> for the first time. Before the calendar, bot shows three rows of preference pills. Each category has its own color. Raven taps picks and adds new entries.</p>
+  <div class="dc">
+    <div class="dc-ch"><span class="dc-hash">#</span> game-scheduling</div>
+    <div class="dc-b">
+      <div class="dm">
+        <div class="av av-b">GF</div>
+        <div class="mb">
+          <div class="mn mn-b">GameFinder <span class="bdg">Bot</span></div>
+          <div class="em">
+            <div class="sps">
+              <div class="sp sp-a"><span class="sp-n">1</span> Prefs</div>
+              <span class="sp-l"></span>
+              <div class="sp"><span class="sp-n">2</span> Calendar</div>
+            </div>
+            <div class="em-t">What kind of games do you enjoy?</div>
+            <div class="em-d">Tap any that apply. Helps DMs plan games the group wants.</div>
+
+            <div class="ef">
+              <div class="efn"><span class="cd cd-s"></span> SYSTEM <span style="font-weight:400;color:var(--dc-muted);font-size:0.58rem">— rules you play by</span></div>
+              <div class="pls">
+                <span class="pl pl-so"><span class="ck">✓</span> D&D 5e</span>
+                <span class="pl pl-sf">Pathfinder 2e</span>
+                <span class="pl pl-so"><span class="ck">✓</span> Daggerheart</span>
+                <span class="pl pl-sf">Mothership</span>
+                <span class="pl pl-sf">Blades in the Dark</span>
+              </div>
+            </div>
+
+            <div class="ef">
+              <div class="efn"><span class="cd cd-t"></span> TONE <span style="font-weight:400;color:var(--dc-muted);font-size:0.58rem">— vibe at the table</span></div>
+              <div class="pls">
+                <span class="pl pl-tf">Grimdark</span>
+                <span class="pl pl-to"><span class="ck">✓</span> Heroic</span>
+                <span class="pl pl-tf">Horror</span>
+                <span class="pl pl-to"><span class="ck">✓</span> Comedy</span>
+                <span class="pl pl-tf">Mystery</span>
+                <span class="pl pl-tf">RP-Heavy</span>
+              </div>
+            </div>
+
+            <div class="ef">
+              <div class="efn"><span class="cd cd-e"></span> SETTING <span style="font-weight:400;color:var(--dc-muted);font-size:0.58rem">— world or genre</span></div>
+              <div class="pls">
+                <span class="pl pl-eo"><span class="ck">✓</span> High Fantasy</span>
+                <span class="pl pl-ef">Sci-Fi</span>
+                <span class="pl pl-ef">LOTR</span>
+                <span class="pl pl-eo"><span class="ck">✓</span> Star Wars</span>
+                <span class="pl pl-ef">Witcher</span>
+              </div>
+            </div>
+
+            <div class="bs">
+              <span class="b b-p">Next: Set Availability ›</span>
+              <span class="b b-s">+ Add</span>
+              <span class="b b-s">Skip</span>
+            </div>
+            <div class="eft">4 selected across 3 categories</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><strong>Raven taps "Next"</strong> — preferences saved. View transitions to the calendar grid. The whole step took 10 seconds.</div>
+
+  <div class="dc" style="margin-top:0.5rem">
+    <div class="dc-b" style="padding-top:0.4rem">
+      <div class="dm">
+        <div class="av av-b">GF</div>
+        <div class="mb">
+          <div class="em em-g">
+            <div class="sps">
+              <div class="sp sp-d"><span class="sp-n">✓</span> Prefs</div>
+              <span class="sp-l"></span>
+              <div class="sp sp-a"><span class="sp-n">2</span> Calendar</div>
+            </div>
+            <div class="em-t">When are you free?</div>
+            <div class="em-d">Tap blocks to toggle. Week of 9 Dec.</div>
+            <div class="cal">
+              <div class="cal-h">Mon</div><div class="cal-h">Tue</div><div class="cal-h">Wed</div><div class="cal-h">Thu</div><div class="cal-h">Fri</div><div class="cal-h">Sat</div><div class="cal-h">Sun</div>
+              <div class="cal-c">AM</div><div class="cal-c">AM</div><div class="cal-c">AM</div><div class="cal-c">AM</div><div class="cal-c">AM</div><div class="cal-c cal-o">AM</div><div class="cal-c cal-o">AM</div>
+              <div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c cal-o">MID</div><div class="cal-c cal-o">MID</div>
+              <div class="cal-c">PM</div><div class="cal-c">PM</div><div class="cal-c cal-o">PM</div><div class="cal-c">PM</div><div class="cal-c cal-o">PM</div><div class="cal-c cal-o">PM</div><div class="cal-c">PM</div>
+            </div>
+            <div class="bs">
+              <span class="b b-g">Save</span>
+              <span class="b b-s">◄</span>
+              <span class="b b-s">►</span>
+              <span class="b b-s">Recurring</span>
+              <span class="b b-s b-sm" style="margin-left:auto">Edit preferences</span>
+            </div>
+            <div class="eft">
+              <span class="tg tg-s">D&D 5e</span>
+              <span class="tg tg-s">Daggerheart</span>
+              <span class="tg tg-t">Heroic</span>
+              <span class="tg tg-t">Comedy</span>
+              <span class="tg tg-e">High Fantasy</span>
+              <span class="tg tg-e">Star Wars</span>
+              · 7 blocks
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="st">
+  <div class="st-dot"></div>
+  <div class="st-head">
+    <span class="who who-player">Players</span>
+    <span class="st-title">8 more players join over the week</span>
+    <span class="st-time">Days 1–5</span>
+  </div>
+  <p class="st-narr">Other members run <span class="sl">/available</span>. Each sees existing tags as pills. Some skip preferences (happy to play anything), some add new tags. The catalog grows organically from player input.</p>
+  <div class="note"><strong>After one week:</strong> 9 members, 7 have set preferences, 2 skipped. 6 systems, 5 tones, 5 settings in catalog — all added by players, not an admin.</div>
+</div>
+
+<div class="st">
+  <div class="st-dot"></div>
+  <div class="st-head">
+    <span class="who who-player">Player</span>
+    <span class="st-title">Raven returns — calendar only, no pill step</span>
+    <span class="st-time">Day 8</span>
+  </div>
+  <p class="st-narr">Raven runs <span class="sl">/available</span> again. Goes straight to calendar — no preference prompt. Preferences already captured. Footer shows them. "Edit preferences" is there but not in the way.</p>
+  <div class="dc">
+    <div class="dc-b">
+      <div class="dm">
+        <div class="av av-b">GF</div>
+        <div class="mb">
+          <div class="em em-g">
+            <div class="em-t">When are you free?</div>
+            <div class="em-d">Week of 16 Dec.</div>
+            <div class="cal">
+              <div class="cal-h">Mon</div><div class="cal-h">Tue</div><div class="cal-h">Wed</div><div class="cal-h">Thu</div><div class="cal-h">Fri</div><div class="cal-h">Sat</div><div class="cal-h">Sun</div>
+              <div class="cal-c">AM</div><div class="cal-c">AM</div><div class="cal-c">AM</div><div class="cal-c">AM</div><div class="cal-c">AM</div><div class="cal-c cal-o">AM</div><div class="cal-c">AM</div>
+              <div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c">MID</div><div class="cal-c">MID</div>
+              <div class="cal-c">PM</div><div class="cal-c">PM</div><div class="cal-c">PM</div><div class="cal-c cal-o">PM</div><div class="cal-c cal-o">PM</div><div class="cal-c cal-o">PM</div><div class="cal-c">PM</div>
+            </div>
+            <div class="bs">
+              <span class="b b-g">Save</span>
+              <span class="b b-s">◄</span>
+              <span class="b b-s">►</span>
+              <span class="b b-s">Recurring</span>
+              <span class="b b-s b-sm" style="margin-left:auto">Edit preferences</span>
+            </div>
+            <div class="eft">
+              <span class="tg tg-s">D&D 5e</span>
+              <span class="tg tg-s">Daggerheart</span>
+              <span class="tg tg-t">Heroic</span>
+              <span class="tg tg-t">Comedy</span>
+              <span class="tg tg-e">High Fantasy</span>
+              <span class="tg tg-e">Star Wars</span>
+              · 4 blocks
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- ============== PHASE 3 ============== -->
+<div class="phase">Phase 3 — DM Reads Demand</div>
+<div class="tl">
+
+<div class="st">
+  <div class="st-dot st-dot-g"></div>
+  <div class="st-head">
+    <span class="who who-dm">DM</span>
+    <span class="st-title">/windows — time + preference demand</span>
+    <span class="st-time">Day 8, evening</span>
+  </div>
+  <p class="st-narr">GameMaster wants to run a game this weekend. Runs <span class="sl">/windows</span>. Sees not just who is free, but what they want — across all three dimensions.</p>
+  <div class="dc">
+    <div class="dc-ch"><span class="dc-hash">#</span> game-scheduling</div>
+    <div class="dc-b">
+      <div class="dm">
+        <div class="av av-d">GM</div>
+        <div class="mb">
+          <div class="mn mn-d">GameMaster</div>
+          <div class="mt"><span class="sl">/windows</span></div>
+        </div>
+      </div>
+      <div class="dm">
+        <div class="av av-b">GF</div>
+        <div class="mb">
+          <div class="mn mn-b">GameFinder <span class="bdg">Bot</span></div>
+          <div class="em em-g">
+            <div class="em-t">Best Windows — Next 3 Weeks</div>
+            <div class="ef">
+              <div class="efn">ONESHOT WINDOWS</div>
+              <div class="wr">
+                <span class="wd">Fri 20 Dec, PM</span>
+                <span class="wc">7 free</span>
+              </div>
+              <div class="tgr">
+                <span class="tg tg-s">D&D 5e ×5</span>
+                <span class="tg tg-s">Daggerheart ×3</span>
+                <span class="tg tg-t">Heroic ×4</span>
+                <span class="tg tg-t">Grimdark ×2</span>
+                <span class="tg tg-e">High Fantasy ×5</span>
+                <span class="tg tg-e">LOTR ×2</span>
+              </div>
+              <div class="wr">
+                <span class="wd">Sat 21 Dec, PM</span>
+                <span class="wc">6 free</span>
+              </div>
+              <div class="tgr">
+                <span class="tg tg-s">D&D 5e ×3</span>
+                <span class="tg tg-s">Mothership ×2</span>
+                <span class="tg tg-t">Horror ×3</span>
+                <span class="tg tg-t">Comedy ×2</span>
+                <span class="tg tg-e">Sci-Fi ×3</span>
+                <span class="tg tg-e">Star Wars ×2</span>
+              </div>
+            </div>
+            <div class="ef" style="margin-top:0.5rem">
+              <div class="efn">CAMPAIGN-VIABLE (3+ CONSISTENT WEEKS)</div>
+              <div class="wr">
+                <span class="wd">Every Fri, PM</span>
+                <span class="wc">5 stable</span>
+              </div>
+              <div class="tgr">
+                <span class="tg tg-s">D&D 5e ×4</span>
+                <span class="tg tg-t">Heroic ×3</span>
+                <span class="tg tg-t">Comedy ×2</span>
+                <span class="tg tg-e">High Fantasy ×4</span>
+              </div>
+              <div style="font-size:0.68rem;color:var(--dc-muted);margin-top:0.15rem">Same 5 players free every Friday PM — 4 want D&D, full table possible</div>
+              <div class="wr">
+                <span class="wd">Every Sat, PM</span>
+                <span class="wc">4 stable</span>
+              </div>
+              <div class="tgr">
+                <span class="tg tg-s">Mothership ×2</span>
+                <span class="tg tg-s">D&D 5e ×2</span>
+                <span class="tg tg-t">Horror ×2</span>
+                <span class="tg tg-e">Sci-Fi ×2</span>
+              </div>
+              <div style="font-size:0.68rem;color:var(--dc-muted);margin-top:0.15rem">Mixed preferences — explore with the group before committing</div>
+            </div>
+            <div class="bs">
+              <span class="b b-g">Post Game — Fri 20 Dec</span>
+              <span class="b b-s">Filter by preference</span>
+            </div>
+            <div class="eft">Tags show top 2 per category · 7 of 9 members have set preferences</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><strong>DM reads:</strong> "Friday PM has 5 consistent players — 4 want D&D + Heroic + High Fantasy. That's a campaign. Saturday is more mixed — good for a one-shot but not a campaign commitment." Oneshot windows show single best dates. Campaign-viable shows recurring slots with player consistency and preference overlap.</div>
+</div>
+
+<div class="st">
+  <div class="st-dot st-dot-g"></div>
+  <div class="st-head">
+    <span class="who who-dm">DM</span>
+    <span class="st-title">/whofree — per-player tags + demand bars</span>
+    <span class="st-time">Day 8, evening</span>
+  </div>
+  <p class="st-narr">Drills into Friday PM. Sees each player's preferences and three color-coded demand bar charts.</p>
+  <div class="dc">
+    <div class="dc-b">
+      <div class="dm">
+        <div class="av av-b">GF</div>
+        <div class="mb">
+          <div class="em">
+            <div class="em-t">Who's free — Fri 20 Dec, PM</div>
+            <div class="em-d">7 players available</div>
+            <div class="ef">
+              <div class="pr"><span class="pd"></span><span class="pn">@Raven</span><span class="tg tg-s">D&D</span><span class="tg tg-s">DH</span><span class="tg tg-t">Heroic</span><span class="tg tg-e">HiFan</span></div>
+              <div class="pr"><span class="pd"></span><span class="pn">@Marcus</span><span style="font-size:0.65rem;color:var(--dc-muted)">no pref</span></div>
+              <div class="pr"><span class="pd"></span><span class="pn">@Jess</span><span class="tg tg-s">D&D</span><span class="tg tg-t">Heroic</span><span class="tg tg-t">Comedy</span><span class="tg tg-e">HiFan</span></div>
+              <div class="pr"><span class="pd"></span><span class="pn">@Tyler</span><span class="tg tg-s">D&D</span><span class="tg tg-t">Grimdark</span><span class="tg tg-e">LOTR</span></div>
+              <div class="pr"><span class="pd"></span><span class="pn">@Sam</span><span class="tg tg-s">D&D</span><span class="tg tg-s">MShip</span><span class="tg tg-t">Horror</span><span class="tg tg-e">Sci-Fi</span></div>
+              <div class="pr"><span class="pd"></span><span class="pn">@Dana</span><span class="tg tg-s">DH</span><span class="tg tg-s">BitD</span><span class="tg tg-t">Heroic</span><span class="tg tg-e">HiFan</span></div>
+              <div class="pr"><span class="pd"></span><span class="pn">@River</span><span class="tg tg-s">D&D</span><span class="tg tg-t">Heroic</span><span class="tg tg-e">HiFan</span><span class="tg tg-e">SW</span></div>
+            </div>
+
+            <div class="ef" style="margin-top:0.35rem">
+              <div class="efn"><span class="cd cd-s"></span> SYSTEM</div>
+              <div class="br"><span class="bl">D&D 5e</span><div class="bt"><div class="bf-s" style="width:71%"></div></div><span class="bc">5</span></div>
+              <div class="br"><span class="bl">Daggerheart</span><div class="bt"><div class="bf-s" style="width:29%"></div></div><span class="bc">2</span></div>
+            </div>
+            <div class="ef">
+              <div class="efn"><span class="cd cd-t"></span> TONE</div>
+              <div class="br"><span class="bl">Heroic</span><div class="bt"><div class="bf-t" style="width:57%"></div></div><span class="bc">4</span></div>
+              <div class="br"><span class="bl">Comedy</span><div class="bt"><div class="bf-t" style="width:14%"></div></div><span class="bc">1</span></div>
+              <div class="br"><span class="bl">Grimdark</span><div class="bt"><div class="bf-t" style="width:14%"></div></div><span class="bc">1</span></div>
+            </div>
+            <div class="ef">
+              <div class="efn"><span class="cd cd-e"></span> SETTING</div>
+              <div class="br"><span class="bl">High Fantasy</span><div class="bt"><div class="bf-e" style="width:57%"></div></div><span class="bc">4</span></div>
+              <div class="br"><span class="bl">LOTR</span><div class="bt"><div class="bf-e" style="width:14%"></div></div><span class="bc">1</span></div>
+              <div class="br"><span class="bl">Star Wars</span><div class="bt"><div class="bf-e" style="width:14%"></div></div><span class="bc">1</span></div>
+            </div>
+
+            <div class="bs">
+              <span class="b b-g">Post Game</span>
+            </div>
+            <div class="eft">1 player has no preferences (open to anything)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><strong>Three bar charts, one per category.</strong> DM reads: "5 want D&D, 4 want Heroic, 4 want High Fantasy." Full table signal. Time to post.</div>
+</div>
+
+</div>
+
+<!-- ============== PHASE 4 ============== -->
+<div class="phase">Phase 4 — Game Posted</div>
+<div class="tl">
+
+<div class="st">
+  <div class="st-dot st-dot-g"></div>
+  <div class="st-head">
+    <span class="who who-bot">Bot</span>
+    <span class="st-title">Game posted — matching players pinged first</span>
+    <span class="st-time">Day 8</span>
+  </div>
+  <p class="st-narr">GameMaster fills in game details. Bot posts with system + tone + setting tags. Notifications mention matching players first, then everyone else who's free.</p>
+  <div class="dc">
+    <div class="dc-ch"><span class="dc-hash">#</span> game-scheduling</div>
+    <div class="dc-b">
+      <div class="dm">
+        <div class="av av-b">GF</div>
+        <div class="mb">
+          <div class="mn mn-b">GameFinder <span class="bdg">Bot</span></div>
+          <div class="em em-g">
+            <div class="em-t">The Silver Flame</div>
+            <div class="em-d">
+              <span class="tg tg-s">D&D 5e</span>
+              <span class="tg tg-t">Heroic</span>
+              <span class="tg tg-e">High Fantasy</span>
+              <br>
+              A band of unlikely heroes must relight an ancient beacon before darkness consumes the valley. New players welcome!
+            </div>
+            <div class="flds">
+              <div class="ef"><div class="efn">WHEN</div><div class="efv">Fri 20 Dec, 7 PM</div></div>
+              <div class="ef"><div class="efn">PLAYERS</div><div class="efv">0 / 5</div></div>
+              <div class="ef"><div class="efn">DM</div><div class="efv">@GameMaster</div></div>
+            </div>
+            <div class="bs" style="margin-top:0.45rem">
+              <span class="b b-g">Going</span>
+              <span class="b b-s">Maybe</span>
+              <span class="b b-s">Can't Make It</span>
+              <span class="b b-s">Spectate</span>
+            </div>
+            <div class="eft">Notified 5 matching players + 2 others free</div>
+          </div>
+        </div>
+      </div>
+      <div class="dm" style="margin-top:0.5rem">
+        <div class="av av-b">GF</div>
+        <div class="mb">
+          <div class="mt">
+            🎲 <strong>The Silver Flame</strong> — <span class="tg tg-s">D&D 5e</span> <span class="tg tg-t">Heroic</span> <span class="tg tg-e">High Fantasy</span> — Friday PM!<br>
+            Matching: <span class="mention">@Raven</span> <span class="mention">@Jess</span> <span class="mention">@Tyler</span> <span class="mention">@River</span> <span class="mention">@Dana</span><br>
+            Also free: <span class="mention">@Marcus</span> <span class="mention">@Sam</span><br>
+            RSVP above — open to everyone!
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><strong>Notification priority:</strong> Players matching any tag are mentioned first. Marcus has no preference (happy with anything). Sam prefers Mothership + Horror but is free and gets "Also free." Everyone can RSVP regardless of preferences.</div>
+</div>
+
+</div>
+
+<!-- ============== DATA FLOW ============== -->
+<div class="phase" style="margin-top:2rem">Data Flow Summary</div>
+<div class="dc" style="margin-top:0.75rem">
+  <div class="dc-b">
+    <div class="dflow">
+      <div class="label">TABLES TOUCHED PER STEP</div>
+      <div>Step 1 <span class="arr">—</span> <span class="c-admin">guilds</span></div>
+      <div>Step 2a <span class="arr">—</span> <span class="c-tag">game_tags</span> <span class="c-dim">(+5 rows, 3 categories)</span></div>
+      <div>Step 2b <span class="arr">—</span> <span class="c-tag">player_tags</span> <span class="c-dim">(+4 rows)</span> + <span class="c-avail">availability</span></div>
+      <div>Step 3 <span class="arr">—</span> <span class="c-tag">game_tags</span> <span class="c-dim">(+bulk)</span> + <span class="c-tag">player_tags</span> <span class="c-dim">(+bulk)</span> + <span class="c-avail">availability</span></div>
+      <div>Step 4 <span class="arr">—</span> <span class="c-avail">availability</span> <span class="c-dim">(only — prefs already set)</span></div>
+      <div>Step 5 <span class="arr">—</span> read: <span class="c-avail">availability</span> JOIN <span class="c-tag">player_tags</span> JOIN <span class="c-tag">game_tags</span></div>
+      <div>Step 6 <span class="arr">—</span> read: same join, filtered to single slot</div>
+      <div>Step 7 <span class="arr">—</span> <span class="c-avail">games</span> + <span class="c-tag">game_tag_links</span> <span class="c-dim">(3 FKs)</span> + notify via <span class="c-tag">player_tags</span></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <a href="https://github.com/Moon-Knight13/gamefinder">GameFinder on GitHub</a> · MIT License
+</footer>
+
+</div>
+</body>
+</html>
