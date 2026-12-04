@@ -180,8 +180,8 @@ async def test_set_and_get_game_tags(seeded_db):
     game_id = await queries.create_game(
         seeded_db, GUILD, USER_A, "Test", "desc", "2026-12-13", "evening", 5
     )
-    await queries.set_game_tags(seeded_db, game_id, [s1, t1])
-    tags = await queries.get_game_tags(seeded_db, game_id)
+    await queries.set_game_tags(seeded_db, game_id, [s1, t1], GUILD)
+    tags = await queries.get_game_tags(seeded_db, game_id, GUILD)
     names = {t["name"] for t in tags}
     assert names == {"D&D 5e", "Heroic"}
 
@@ -192,7 +192,7 @@ async def test_set_and_get_campaign_tags(seeded_db):
     cid = await queries.create_campaign(
         seeded_db, GUILD, USER_A, "Test Campaign", "desc", 5, "evening", 8
     )
-    await queries.set_campaign_tags(seeded_db, cid, [s1, w1])
+    await queries.set_campaign_tags(seeded_db, cid, [s1, w1], GUILD)
     tags = await queries.get_campaign_tags(seeded_db, cid)
     names = {t["name"] for t in tags}
     assert names == {"Daggerheart", "High Fantasy"}
@@ -203,9 +203,9 @@ async def test_delete_tag_clears_game_link(seeded_db):
     game_id = await queries.create_game(
         seeded_db, GUILD, USER_A, "Test", "desc", "2026-12-13", "evening", 5
     )
-    await queries.set_game_tags(seeded_db, game_id, [s1])
+    await queries.set_game_tags(seeded_db, game_id, [s1], GUILD)
     await queries.delete_tag(seeded_db, GUILD, s1)
-    tags = await queries.get_game_tags(seeded_db, game_id)
+    tags = await queries.get_game_tags(seeded_db, game_id, GUILD)
     assert len(tags) == 0
     game = await queries.get_game(seeded_db, game_id, GUILD)
     assert game is not None

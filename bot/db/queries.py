@@ -688,7 +688,9 @@ async def get_all_tags(db: Database, guild_id: int) -> list[dict]:
 
 
 async def delete_tag(db: Database, guild_id: int, tag_id: int) -> None:
-    await db.execute("DELETE FROM player_tags WHERE tag_id = ?", (tag_id,))
+    await db.execute(
+        "DELETE FROM player_tags WHERE tag_id = ? AND guild_id = ?", (tag_id, guild_id)
+    )
     await db.execute("DELETE FROM game_tag_links WHERE tag_id = ?", (tag_id,))
     await db.execute("DELETE FROM campaign_tag_links WHERE tag_id = ?", (tag_id,))
     await db.execute(
@@ -792,33 +794,32 @@ async def get_slot_tag_breakdown(
     return [dict(r) for r in rows]
 
 
-async def get_game_tags(db: Database, game_id: int) -> list[dict]:
-    rows = await db.fetch_all(
-        """
+async def get_game_tags(db: Database, game_id: int, guild_id: int = 0) -> list[dict]:
+    query = """
         SELECT gt.id, gt.name, gt.category
         FROM game_tag_links gtl
         JOIN game_tags gt ON gtl.tag_id = gt.id
         WHERE gtl.game_id = ?
-        ORDER BY gt.category, gt.name
-        """,
-        (game_id,),
-    )
+    """
+    params: tuple = (game_id,)
+    if guild_id:
+        query += " AND gt.guild_id = ?"
+        params += (guild_id,)
+    query += " ORDER BY gt.category, gt.name"
+    rows = await db.fetch_all(query, params)
     return [dict(r) for r in rows]
 
 
 async def set_game_tags(
-    db: Database, game_id: int, tag_ids: list[int], guild_id: int = 0
+    db: Database, game_id: int, tag_ids: list[int], guild_id: int
 ) -> None:
     await db.execute("DELETE FROM game_tag_links WHERE game_id = ?", (game_id,))
     if not tag_ids:
         return
-    query = "SELECT id, category FROM game_tags WHERE id IN ({})".format(
+    query = "SELECT id, category FROM game_tags WHERE id IN ({}) AND guild_id = ?".format(
         ",".join("?" for _ in tag_ids)
     )
-    params = tuple(tag_ids)
-    if guild_id:
-        query += " AND guild_id = ?"
-        params += (guild_id,)
+    params = tuple(tag_ids) + (guild_id,)
     tag_rows = await db.fetch_all(query, params)
     seen_categories: set[str] = set()
     inserts = []
@@ -848,20 +849,17 @@ async def get_campaign_tags(db: Database, campaign_id: int) -> list[dict]:
 
 
 async def set_campaign_tags(
-    db: Database, campaign_id: int, tag_ids: list[int], guild_id: int = 0
+    db: Database, campaign_id: int, tag_ids: list[int], guild_id: int
 ) -> None:
     await db.execute(
         "DELETE FROM campaign_tag_links WHERE campaign_id = ?", (campaign_id,)
     )
     if not tag_ids:
         return
-    query = "SELECT id, category FROM game_tags WHERE id IN ({})".format(
+    query = "SELECT id, category FROM game_tags WHERE id IN ({}) AND guild_id = ?".format(
         ",".join("?" for _ in tag_ids)
     )
-    params = tuple(tag_ids)
-    if guild_id:
-        query += " AND guild_id = ?"
-        params += (guild_id,)
+    params = tuple(tag_ids) + (guild_id,)
     tag_rows = await db.fetch_all(query, params)
     seen_categories: set[str] = set()
     inserts = []
