@@ -1,9 +1,6 @@
-import pytest
 
 from bot.utils.tag_matching import (
     MATCH_THRESHOLD,
-    MIN_INPUT_LENGTH,
-    STOPWORDS,
     SUGGEST_THRESHOLD,
     build_alias_index,
     find_tag_match,

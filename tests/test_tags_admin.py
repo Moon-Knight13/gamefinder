@@ -78,11 +78,11 @@ async def test_tags_rename_with_guard(seeded_db):
 
 
 async def test_guild_isolation(seeded_db):
-    OTHER = 999
-    await queries.ensure_guild(seeded_db, OTHER)
+    other_guild = 999
+    await queries.ensure_guild(seeded_db, other_guild)
     await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", ADMIN)
     guild_tags = await queries.get_tags(seeded_db, GUILD, "system")
-    other_tags = await queries.get_tags(seeded_db, OTHER, "system")
+    other_tags = await queries.get_tags(seeded_db, other_guild, "system")
     assert len(guild_tags) == 1
     assert len(other_tags) == 0
 

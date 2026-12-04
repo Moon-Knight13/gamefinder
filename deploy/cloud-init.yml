@@ -1,0 +1,88 @@
+#cloud-config
+# GameFinder OCI Free Tier ARM instance initialization
+# Apply via: OCI Console → Compute → Create Instance → Advanced → Cloud-init script
+# Or paste into user_data in Terraform/OCI CLI
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - docker.io
+  - docker-compose-plugin
+  - fail2ban
+  - ufw
+  - unattended-upgrades
+  - apt-listchanges
+
+# Disable password SSH, enforce key-only
+ssh_pwauth: false
+disable_root: true
+
+write_files:
+  # SSH hardening
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      PubkeyAuthentication yes
+      MaxAuthTries 3
+      LoginGraceTime 30
+      AllowAgentForwarding no
+      AllowTcpForwarding no
+      X11Forwarding no
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
+
+  # Fail2ban SSH jail
+  - path: /etc/fail2ban/jail.local
+    content: |
+      [sshd]
+      enabled = true
+      port = ssh
+      filter = sshd
+      logpath = /var/log/auth.log
+      maxretry = 3
+      bantime = 3600
+      findtime = 600
+
+  # Unattended upgrades — security only
+  - path: /etc/apt/apt.conf.d/50unattended-upgrades
+    content: |
+      Unattended-Upgrade::Allowed-Origins {
+          "${distro_id}:${distro_codename}-security";
+      };
+      Unattended-Upgrade::AutoFixInterruptedDpkg "true";
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+      Unattended-Upgrade::Automatic-Reboot "false";
+
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+
+runcmd:
+  # Firewall: deny all, allow SSH only
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow ssh
+  - ufw --force enable
+
+  # Enable and start services
+  - systemctl enable fail2ban
+  - systemctl start fail2ban
+  - systemctl enable docker
+  - systemctl start docker
+  - systemctl restart sshd
+
+  # Add ubuntu user to docker group
+  - usermod -aG docker ubuntu
+
+  # Block IMDS v1 (force IMDSv2 — instance must be configured for v2 in OCI)
+  - iptables -A OUTPUT -d 169.254.169.254 -p tcp --dport 80 -m owner --uid-owner 0 -j ACCEPT
+  - iptables -A OUTPUT -d 169.254.169.254 -p tcp --dport 80 -j DROP
+  - iptables-save > /etc/iptables/rules.v4
+
+  # Create app directory
+  - mkdir -p /opt/gamefinder
+  - chown ubuntu:ubuntu /opt/gamefinder
