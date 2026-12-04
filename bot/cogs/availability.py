@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 import logging
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo, available_timezones
+from zoneinfo import ZoneInfo
 
 import discord
 from discord import app_commands
@@ -907,24 +907,6 @@ class AvailabilityCog(commands.Cog):
         await interaction.followup.send(
             f"Marked **{day.name} {SLOT_LABEL[block.value]}** for {count} weeks.", ephemeral=True
         )
-
-    @app_commands.command(name="timezone", description="Set your timezone")
-    @app_commands.describe(tz="Timezone (start typing to search)")
-    async def timezone_set(self, interaction: discord.Interaction, tz: str) -> None:
-        if tz not in available_timezones():
-            await interaction.response.send_message(
-                f"Unknown timezone `{tz}`. Use IANA names like `America/New_York`.", ephemeral=True
-            )
-            return
-        await queries.set_user_timezone(self.bot.db, interaction.user.id, tz)
-        await interaction.response.send_message(f"Timezone set to `{tz}`.", ephemeral=True)
-
-    @timezone_set.autocomplete("tz")
-    async def tz_autocomplete(
-        self, interaction: discord.Interaction, current: str
-    ) -> list[app_commands.Choice[str]]:
-        from bot.utils.timezone import timezone_autocomplete
-        return await timezone_autocomplete(interaction, current)
 
     @app_commands.command(name="available-import", description="Import availability from .ics file")
     @require_feature("availability")
