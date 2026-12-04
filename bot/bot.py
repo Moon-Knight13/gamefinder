@@ -45,8 +45,7 @@ class GameFinder(commands.Bot):
         self.add_view(RSVPView(self.db))
         self.add_view(RosterView(self.db))
 
-        await self.tree.sync()
-        log.info("Command tree synced (global)")
+        log.info("Command tree loaded, will sync per-guild on ready")
 
     async def setup_hook_error_handlers(self) -> None:
         @self.tree.error
