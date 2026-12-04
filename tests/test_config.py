@@ -30,6 +30,7 @@ def test_config_from_env_defaults(monkeypatch):
 
 def test_config_missing_token_raises(monkeypatch):
     monkeypatch.delenv("DISCORD_TOKEN", raising=False)
+    monkeypatch.setattr("bot.config.load_dotenv", lambda: None)
     with pytest.raises(RuntimeError, match="DISCORD_TOKEN"):
         Config.from_env()
 
