@@ -909,7 +909,7 @@ class AvailabilityCog(commands.Cog):
         )
 
     @app_commands.command(name="timezone", description="Set your timezone")
-    @app_commands.describe(tz="Timezone name, e.g. America/New_York, Europe/London")
+    @app_commands.describe(tz="Timezone (start typing to search)")
     async def timezone_set(self, interaction: discord.Interaction, tz: str) -> None:
         if tz not in available_timezones():
             await interaction.response.send_message(
@@ -918,6 +918,13 @@ class AvailabilityCog(commands.Cog):
             return
         await queries.set_user_timezone(self.bot.db, interaction.user.id, tz)
         await interaction.response.send_message(f"Timezone set to `{tz}`.", ephemeral=True)
+
+    @timezone_set.autocomplete("tz")
+    async def tz_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        from bot.utils.timezone import timezone_autocomplete
+        return await timezone_autocomplete(interaction, current)
 
     @app_commands.command(name="available-import", description="Import availability from .ics file")
     @require_feature("availability")

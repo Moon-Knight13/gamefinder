@@ -83,7 +83,7 @@ class AdminCog(commands.Cog):
     @app_commands.describe(
         threshold="Minimum players to highlight a window (default 4)",
         forecast_weeks="How many weeks ahead to show (1-12, default 3)",
-        timezone="Server timezone, e.g. America/New_York",
+        timezone="Server timezone (start typing to search)",
         scheduling_channel="Channel for game posts and notifications",
         morning_start="Morning block start hour (0-23, default 9)",
         morning_end="Morning block end hour (default 12)",
@@ -160,6 +160,13 @@ class AdminCog(commands.Cog):
             f"- Evening: {config['evening_start']:02d}:00–{config['evening_end']:02d}:00",
             ephemeral=True,
         )
+
+    @setup.autocomplete("timezone")
+    async def setup_tz_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        from bot.utils.timezone import timezone_autocomplete
+        return await timezone_autocomplete(interaction, current)
 
     @app_commands.command(name="nudge", description="Prompt members to submit availability")
     @app_commands.default_permissions(manage_guild=True)
