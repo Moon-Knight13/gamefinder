@@ -194,15 +194,16 @@ class CalendarGrid(discord.ui.LayoutView):
                 footer_parts.append(" · ".join(tag_strs))
 
         # Container 2: 3 days + action select + nav
+        nav_buttons = [prev_btn, next_btn, sync_btn, clear_btn]
+        if prefs_enabled:
+            nav_buttons.append(edit_prefs_btn)
         c2_items = [
             day_rows[4],
             day_rows[5],
             day_rows[6],
             discord.ui.ActionRow(action_select),
-            discord.ui.ActionRow(prev_btn, next_btn, sync_btn, clear_btn),
+            discord.ui.ActionRow(*nav_buttons),
         ]
-        if prefs_enabled:
-            c2_items.append(discord.ui.ActionRow(edit_prefs_btn))
         c2_items.append(
             discord.ui.TextDisplay(" · ".join(footer_parts))
         )
