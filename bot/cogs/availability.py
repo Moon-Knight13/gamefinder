@@ -750,9 +750,12 @@ class PreferencePickerView(discord.ui.LayoutView):
                     discord.ui.TextDisplay(f"{label} — *none yet, use + Add*")
                 )
                 continue
-            items.append(discord.ui.TextDisplay(f"**{label}**"))
+            max_visible = 5
+            overflow = len(tags) - max_visible if len(tags) > max_visible else 0
+            overflow_str = f" (+{overflow} more)" if overflow else ""
+            items.append(discord.ui.TextDisplay(f"**{label}**{overflow_str}"))
             row_btns = []
-            for tag in tags[:10]:
+            for tag in tags[:max_visible]:
                 is_sel = tag["id"] in self.selected
                 btn = discord.ui.Button(
                     label=("✓ " if is_sel else "") + tag["name"],

@@ -14,9 +14,9 @@
     ],
     "notes": "Aliases only where community abbreviation differs significantly from canonical name. rapidfuzz handles typos and case.",
     "defaults": {
-      "system": ["D&D 5e", "Pathfinder 2e", "Daggerheart", "Vampire: The Masquerade", "Call of Cthulhu", "Cyberpunk RED", "Blades in the Dark", "Savage Worlds", "Mothership", "FATE Core"],
-      "tone": ["Heroic", "Grimdark", "Horror", "Comedy", "Gritty", "Mystery", "Epic", "Cozy", "Cinematic", "Atmospheric"],
-      "setting": ["High Fantasy", "Sci-Fi", "Dark Fantasy", "Cyberpunk", "Post-Apocalyptic", "Urban Fantasy", "Space Opera", "Steampunk", "Modern", "Homebrew"]
+      "system": ["D&D 5e", "Pathfinder 2e", "Call of Cthulhu", "Cyberpunk RED", "Blades in the Dark"],
+      "tone": ["Heroic", "Grimdark", "Horror", "Comedy", "Gritty"],
+      "setting": ["High Fantasy", "Sci-Fi", "Dark Fantasy", "Cyberpunk", "Post-Apocalyptic"]
     }
   },
   "system": [
