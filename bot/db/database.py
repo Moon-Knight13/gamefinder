@@ -165,6 +165,29 @@ class Database:
             """)
             await self._conn.commit()
 
+        if "calendar_subscriptions" not in table_names:
+            await self._conn.executescript("""
+                CREATE TABLE IF NOT EXISTS calendar_subscriptions (
+                    guild_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    url TEXT NOT NULL,
+                    enabled INTEGER DEFAULT 1,
+                    last_sync TEXT,
+                    last_error TEXT,
+                    created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+                    PRIMARY KEY (guild_id, user_id)
+                );
+            """)
+            await self._conn.commit()
+
+        cols = await self._conn.execute("PRAGMA table_info(availability)")
+        col_names = {r[1] for r in await cols.fetchall()}
+        if "source" not in col_names:
+            await self._conn.execute(
+                "ALTER TABLE availability ADD COLUMN source TEXT DEFAULT 'manual'"
+            )
+            await self._conn.commit()
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS guilds (

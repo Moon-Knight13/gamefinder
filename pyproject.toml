@@ -16,6 +16,8 @@ dependencies = [
     "icalendar>=6.0.0",
     "python-dotenv>=1.0.0",
     "rapidfuzz>=3.10.0",
+    "aiohttp>=3.9.0",
+    "recurring-ical-events>=3.0.0",
 ]
 
 [project.optional-dependencies]
