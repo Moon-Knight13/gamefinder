@@ -1,0 +1,27 @@
+services:
+  gamefinder:
+    image: ghcr.io/moon-knight13/gamefinder:latest
+    pull_policy: always
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - bot-data:/app/data
+    environment:
+      - DB_PATH=/app/data/gamefinder.db
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          memory: 256M
+
+volumes:
+  bot-data:
