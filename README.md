@@ -17,12 +17,27 @@ experience — no web links, no external tools, everything inside Discord.
 ## How It Works
 
 ```
-1. Players mark availability     /available        (interactive calendar grid)
-2. Bot aggregates insights       /windows          (ranked windows + campaign viability)
-3. DMs post games in best slots  Post Game button  (modal — zero friction)
-4. Players RSVP                  Going / Maybe / Can't / Spectator / Waitlist
-5. Quorum reached                Discord Event created, Going players DM'd
+1. Players set preferences       /available step 1  (System / Tone / Setting pill toggles)
+2. Players mark availability     /available step 2  (interactive calendar grid)
+3. Bot aggregates insights       /windows           (ranked windows + preference demand)
+4. DMs post games in best slots  Post Game button   (modal — zero friction)
+5. Players RSVP                  Going / Maybe / Can't / Spectator / Waitlist
+6. Quorum reached                Discord Event created, Going players DM'd
 ```
+
+### E2E Example
+
+> **9 members** set availability. **7 set preferences** (2 skip = open to anything).
+>
+> DM runs `/windows` and sees:
+> - **Fri 20 Dec, PM — 7 free:** D&D 5e ×5 · Daggerheart ×3 · Heroic ×4 · High Fantasy ×5
+> - **Sat 21 Dec, PM — 6 free:** Mothership ×2 · Horror ×3 · Sci-Fi ×3
+> - **Campaign: Every Fri, PM — 5 stable:** 4 want D&D · 3 want Heroic · full table possible
+>
+> DM decides: "Friday PM is a D&D Heroic High Fantasy crowd. I'll run that campaign."
+> Posts game tagged `D&D 5e · Heroic · High Fantasy`. Bot pings the 5 matching players first, then 2 others free.
+>
+> **[See the full interactive walkthrough →](docs/demo/index.html)**
 
 ## Features
 
@@ -44,7 +59,8 @@ experience — no web links, no external tools, everything inside Discord.
 
 ### Scheduling Intelligence
 - **Oneshot windows** — best single dates ranked by player count, with Post Game buttons
-- **Campaign-viable slots** — same players consistently free across 3+ weeks, with preference overlap
+- **Campaign-viable slots** — same players consistently free across 3+ weeks, with preference overlap ("Every Fri PM: 5 stable — 4 want D&D, 3 want Heroic, full table possible")
+- **Campaign suggestions** — DMs see which systems/tones/settings their consistent players want, so they can design a campaign the group is asking for
 - **Preference demand** — each window shows top system/tone/setting demand ("D&D 5e ×5 · Heroic ×4 · High Fantasy ×5")
 - **Combined view** — both in one `/windows` response so DMs see the full landscape
 - **Matchmaking language** — "9 players could fill your table" with one-click game posting
