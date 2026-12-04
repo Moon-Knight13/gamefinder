@@ -18,6 +18,27 @@ from bot.utils.time_blocks import date_range
 if TYPE_CHECKING:
     from bot.bot import GameFinder
 
+
+def _normalize_tag_name(name: str) -> str:
+    import re
+    s = name.lower()
+    s = s.replace("&", "n").replace("'", "")
+    s = re.sub(r"[^a-z0-9]", "", s)
+    return s
+
+
+def find_near_duplicates(tags: list[dict]) -> list[tuple[dict, dict]]:
+    by_cat: dict[str, list[dict]] = {}
+    for t in tags:
+        by_cat.setdefault(t["category"], []).append(t)
+    dupes = []
+    for cat_tags in by_cat.values():
+        for i, a in enumerate(cat_tags):
+            for b in cat_tags[i + 1 :]:
+                if _normalize_tag_name(a["name"]) == _normalize_tag_name(b["name"]):
+                    dupes.append((a, b))
+    return dupes
+
 log = logging.getLogger(__name__)
 
 

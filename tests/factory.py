@@ -12,6 +12,17 @@ from bot.db.database import Database
 GUILD_ID = 1
 
 
+TTRPG_SYSTEMS = [
+    "D&D 5e", "Pathfinder 2e", "Daggerheart",
+    "Call of Cthulhu", "Blades in the Dark", "Mothership",
+]
+TTRPG_TONES = ["Heroic", "Grimdark", "Horror", "Comedy", "Mystery", "RP-Heavy"]
+TTRPG_SETTINGS = [
+    "High Fantasy", "Sci-Fi", "LOTR", "Star Wars",
+    "Post-Apocalyptic", "Urban Fantasy",
+]
+
+
 @dataclass
 class MockPlayer:
     user_id: int
@@ -19,6 +30,7 @@ class MockPlayer:
     timezone: str = "America/New_York"
     preferred_days: list[int] = field(default_factory=lambda: [4, 5])
     preferred_blocks: list[str] = field(default_factory=lambda: ["evening"])
+    preferred_tags: dict[str, list[str]] = field(default_factory=dict)
     reliability: float = 0.85
 
 
@@ -194,6 +206,47 @@ class Factory:
             session_count=session_count,
             player_max=player_max,
         )
+
+    async def setup_tags(
+        self,
+        systems: list[str] | None = None,
+        tones: list[str] | None = None,
+        settings: list[str] | None = None,
+    ) -> dict[str, dict[str, int]]:
+        creator = self._players[0] if self._players else None
+        uid = creator.user_id if creator else self._next_uid()
+        if not creator:
+            await queries.ensure_user(self.db, uid)
+        tag_map: dict[str, dict[str, int]] = {"system": {}, "tone": {}, "setting": {}}
+        for cat, names in [("system", systems or TTRPG_SYSTEMS[:3]),
+                           ("tone", tones or TTRPG_TONES[:3]),
+                           ("setting", settings or TTRPG_SETTINGS[:3])]:
+            for name in names:
+                tid = await queries.create_tag(self.db, self.guild_id, cat, name, uid)
+                if tid:
+                    tag_map[cat][name] = tid
+        return tag_map
+
+    async def fill_preferences(
+        self,
+        players: list[MockPlayer] | None = None,
+        tag_map: dict[str, dict[str, int]] | None = None,
+    ) -> int:
+        players = players or self._players
+        if not tag_map:
+            return 0
+        count = 0
+        for player in players:
+            tag_ids = []
+            for cat in ["system", "tone", "setting"]:
+                for name in player.preferred_tags.get(cat, []):
+                    tid = tag_map.get(cat, {}).get(name)
+                    if tid:
+                        tag_ids.append(tid)
+            if tag_ids:
+                await queries.set_player_tags(self.db, self.guild_id, player.user_id, tag_ids)
+                count += 1
+        return count
 
     async def fill_roster(
         self,

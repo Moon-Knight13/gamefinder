@@ -1,4 +1,8 @@
 import pytest
+
+from bot.cogs.admin import find_near_duplicates
+from bot.cogs.games import sort_notification_targets
+from bot.cogs.windows import format_slot_demand, format_tag_breakdown
 from bot.db import queries
 
 GUILD = 1
@@ -54,7 +58,7 @@ async def test_guild_isolation(seeded_db):
 
 
 async def test_tags_sorted_by_popularity(seeded_db):
-    t1 = await queries.create_tag(seeded_db, GUILD, "system", "Mothership", USER_A)
+    await queries.create_tag(seeded_db, GUILD, "system", "Mothership", USER_A)
     t2 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
     await queries.set_player_tags(seeded_db, GUILD, USER_A, [t2])
     await queries.set_player_tags(seeded_db, GUILD, USER_B, [t2])
@@ -216,8 +220,6 @@ async def test_first_visit_detection(seeded_db):
 
 # --- Formatting functions (Task 3) ---
 
-from bot.cogs.windows import format_tag_breakdown, format_slot_demand
-
 
 def test_format_tag_breakdown_basic():
     rows = [
@@ -247,8 +249,6 @@ def test_format_tag_breakdown_all_no_pref():
 
 # --- Notification priority (Task 4) ---
 
-from bot.cogs.games import sort_notification_targets
-
 
 async def test_notification_priority(seeded_db):
     s1 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
@@ -265,6 +265,38 @@ async def test_notification_no_tags(seeded_db):
     available = [USER_A, USER_B]
     ordered = await sort_notification_targets(seeded_db, GUILD, available, [])
     assert ordered == [USER_A, USER_B]
+
+
+# --- Admin catalog (Task 5) ---
+
+
+def test_find_near_duplicates():
+    tags = [
+        {"id": 1, "name": "D&D 5e", "category": "system"},
+        {"id": 2, "name": "DnD 5e", "category": "system"},
+        {"id": 3, "name": "Pathfinder 2e", "category": "system"},
+    ]
+    dupes = find_near_duplicates(tags)
+    assert len(dupes) == 1
+    assert {dupes[0][0]["id"], dupes[0][1]["id"]} == {1, 2}
+
+
+def test_no_cross_category_duplicates():
+    tags = [
+        {"id": 1, "name": "Horror", "category": "tone"},
+        {"id": 2, "name": "Horror", "category": "setting"},
+    ]
+    dupes = find_near_duplicates(tags)
+    assert len(dupes) == 0
+
+
+def test_no_false_positives():
+    tags = [
+        {"id": 1, "name": "D&D 5e", "category": "system"},
+        {"id": 2, "name": "Pathfinder 2e", "category": "system"},
+    ]
+    dupes = find_near_duplicates(tags)
+    assert len(dupes) == 0
 
 
 def test_format_slot_demand():

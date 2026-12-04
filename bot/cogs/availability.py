@@ -641,7 +641,7 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
         max_length=7,
     )
 
-    def __init__(self, picker_view: "PreferencePickerView") -> None:
+    def __init__(self, picker_view: PreferencePickerView) -> None:
         super().__init__()
         self.picker_view = picker_view
 
