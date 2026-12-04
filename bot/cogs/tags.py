@@ -119,10 +119,16 @@ class CatalogPickerView(discord.ui.LayoutView):
                 options=options,
             )
             select.callback = self._make_select_callback(cat)
+            catalog_name_set = set(catalog_names[:25])
+            custom_in_cat = [n for n in self.selected[cat] if n not in catalog_name_set]
+
             items.append(discord.ui.TextDisplay(
                 f"**{label}** — {sel_count} selected ▼"
             ))
             items.append(discord.ui.ActionRow(select))
+            if custom_in_cat:
+                custom_str = ", ".join(f"**{n}**" for n in sorted(custom_in_cat))
+                items.append(discord.ui.TextDisplay(f"  + Custom: {custom_str}"))
 
         self._initialized = True
 
