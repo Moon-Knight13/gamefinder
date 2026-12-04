@@ -964,6 +964,5 @@ class AvailabilityCog(commands.Cog):
                 current += datetime.timedelta(days=1)
         await interaction.followup.send(f"Imported {count} blocks from calendar.")
 
-
 async def setup(bot: GameFinder) -> None:
     await bot.add_cog(AvailabilityCog(bot))
