@@ -36,9 +36,10 @@ class _Permissions:
 
 
 class MockMessage:
-    def __init__(self, message_id: int, channel: MockChannel) -> None:
+    def __init__(self, message_id: int, channel: MockChannel, **kwargs) -> None:
         self.id = message_id
         self.channel = channel
+        self.kwargs = kwargs
         self._deleted = False
 
     async def delete(self) -> None:
@@ -61,7 +62,7 @@ class MockChannel:
 
     async def send(self, content: str = "", **kwargs) -> MockMessage:
         msg_id = next(_msg_id_counter)
-        msg = MockMessage(msg_id, self)
+        msg = MockMessage(msg_id, self, content=content, **kwargs)
         self.sent_messages.append(msg)
         self._messages[msg_id] = msg
         return msg
@@ -111,10 +112,14 @@ class MockResponse:
         return self._done
 
     async def send_message(self, content: str = "", **kwargs) -> None:
+        if self._done:
+            raise RuntimeError("InteractionResponded: response already sent")
         self.last_send = {"content": content, **kwargs}
         self._done = True
 
     async def defer(self, **kwargs) -> None:
+        if self._done:
+            raise RuntimeError("InteractionResponded: response already sent")
         self.deferred = True
         self._done = True
 
@@ -123,21 +128,23 @@ class MockResponse:
         self._done = True
 
     async def send_modal(self, modal) -> None:
+        if self._done:
+            raise RuntimeError("InteractionResponded: response already sent")
         self.last_modal = modal
         self._done = True
 
 
 class MockFollowup:
-    def __init__(self) -> None:
+    def __init__(self, channel: MockChannel | None = None) -> None:
         self.sends: list[dict] = []
+        self._channel = channel or MockChannel(999, "followup")
 
     async def send(self, content: str = "", **kwargs) -> MockMessage | None:
         entry = {"content": content, **kwargs}
         self.sends.append(entry)
         if kwargs.get("wait"):
             msg_id = next(_msg_id_counter)
-            ch = MockChannel(0, "followup")
-            return MockMessage(msg_id, ch)
+            return MockMessage(msg_id, self._channel, content=content, **kwargs)
         return None
 
 
@@ -155,8 +162,8 @@ class MockInteraction:
         self.user = MockUser(user_id, display_name)
         self.client = bot
         self.response = MockResponse()
-        self.followup = MockFollowup()
         self.channel = channel or MockChannel(999, "commands")
+        self.followup = MockFollowup(channel=self.channel)
         self.guild = guild or MockGuild(guild_id, {self.channel.id: self.channel})
 
 

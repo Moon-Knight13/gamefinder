@@ -140,6 +140,45 @@ async def test_game_cancel_not_found(ready):
     assert "not found" in inter.response.last_send["content"].lower()
 
 
+async def test_game_edit_by_creator(ready):
+    date = _future_date()
+    inter1 = ready.interaction(GUILD, USER)
+    await ready.games.game_create.callback(
+        ready.games,
+        inter1,
+        title="Original",
+        description="X",
+        date=date,
+        block=MockChoice("Evening", "evening"),
+    )
+    games = await queries.list_games(ready.db, GUILD)
+    gid = games[0]["id"]
+    inter2 = ready.interaction(GUILD, USER)
+    await ready.games.game_edit.callback(
+        ready.games, inter2, game_id=gid, title="Edited Title"
+    )
+    game = await queries.get_game(ready.db, gid, GUILD)
+    assert game["title"] == "Edited Title"
+
+
+async def test_game_edit_by_non_creator(ready):
+    date = _future_date()
+    inter1 = ready.interaction(GUILD, USER)
+    await ready.games.game_create.callback(
+        ready.games,
+        inter1,
+        title="Not Yours",
+        description="X",
+        date=date,
+        block=MockChoice("Evening", "evening"),
+    )
+    games = await queries.list_games(ready.db, GUILD)
+    gid = games[0]["id"]
+    inter2 = ready.interaction(GUILD, OTHER)
+    await ready.games.game_edit.callback(ready.games, inter2, game_id=gid, title="Nope")
+    assert "Only the creator" in inter2.response.last_send["content"]
+
+
 async def test_games_feature_gate(harness):
     guild = 503
     await harness.setup_guild(guild)

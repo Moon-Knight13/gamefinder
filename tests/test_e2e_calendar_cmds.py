@@ -26,16 +26,20 @@ async def ready(harness):
     return harness
 
 
-async def test_calendar_url_rejects_http(ready):
+@patch("bot.cogs.calendar.fetch_ics", new_callable=AsyncMock)
+async def test_calendar_url_rejects_http(mock_fetch, ready):
     inter = ready.interaction(GUILD, USER)
     await calendar_sync_url.callback(inter, url="http://evil.com/cal.ics")
     assert "https://" in inter.response.last_send["content"]
+    mock_fetch.assert_not_called()
 
 
-async def test_calendar_url_rejects_non_url(ready):
+@patch("bot.cogs.calendar.fetch_ics", new_callable=AsyncMock)
+async def test_calendar_url_rejects_non_url(mock_fetch, ready):
     inter = ready.interaction(GUILD, USER)
     await calendar_sync_url.callback(inter, url="not-a-url")
     assert "https://" in inter.response.last_send["content"]
+    mock_fetch.assert_not_called()
 
 
 @patch("bot.cogs.calendar.fetch_ics", new_callable=AsyncMock, return_value=ICS_SAMPLE)
