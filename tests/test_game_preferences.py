@@ -245,6 +245,28 @@ def test_format_tag_breakdown_all_no_pref():
     assert result == ""
 
 
+# --- Notification priority (Task 4) ---
+
+from bot.cogs.games import sort_notification_targets
+
+
+async def test_notification_priority(seeded_db):
+    s1 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
+    t1 = await queries.create_tag(seeded_db, GUILD, "tone", "Heroic", USER_A)
+    await queries.set_player_tags(seeded_db, GUILD, USER_A, [s1, t1])
+    await queries.set_player_tags(seeded_db, GUILD, USER_B, [])
+    available = [USER_A, USER_B]
+    ordered = await sort_notification_targets(seeded_db, GUILD, available, [s1, t1])
+    assert ordered[0] == USER_A
+    assert ordered[1] == USER_B
+
+
+async def test_notification_no_tags(seeded_db):
+    available = [USER_A, USER_B]
+    ordered = await sort_notification_targets(seeded_db, GUILD, available, [])
+    assert ordered == [USER_A, USER_B]
+
+
 def test_format_slot_demand():
     rows = [
         {"user_id": 1, "tag_name": "D&D 5e", "category": "system"},
