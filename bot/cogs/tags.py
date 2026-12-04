@@ -101,7 +101,7 @@ class CatalogPickerView(discord.ui.LayoutView):
                     discord.SelectOption(
                         label=name[:100],
                         value=name[:100],
-                        default=name in pre_selected,
+                        default=name in self.selected[cat],
                     )
                 )
 
