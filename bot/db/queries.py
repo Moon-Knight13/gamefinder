@@ -529,6 +529,7 @@ VALID_FEATURES = frozenset({
     "game_day_pings",
     "auto_events",
     "player_pings",
+    "game_preferences",
 })
 
 VALID_DM_PREF_KEYS = frozenset({
@@ -625,10 +626,256 @@ async def get_all_dm_prefs(
     return {k: stored.get(k, v) for k, v in DM_PREF_DEFAULTS.items()}
 
 
+# --- Game tags (preferences) ---
+
+TAG_CATEGORIES = frozenset({"system", "tone", "setting"})
+MAX_TAGS_PER_CATEGORY = 50
+MAX_PICKS_PER_CATEGORY = 25
+
+
+async def create_tag(
+    db: Database, guild_id: int, category: str, name: str, created_by: int
+) -> int | None:
+    await ensure_guild(db, guild_id)
+    await ensure_user(db, created_by)
+    name = name.strip()[:50]
+    if not name or category not in TAG_CATEGORIES:
+        return None
+    count = await db.fetch_one(
+        "SELECT COUNT(*) as c FROM game_tags WHERE guild_id = ? AND category = ?",
+        (guild_id, category),
+    )
+    if count and count["c"] >= MAX_TAGS_PER_CATEGORY:
+        return None
+    cursor = await db.execute(
+        "INSERT OR IGNORE INTO game_tags (guild_id, category, name, created_by)"
+        " VALUES (?, ?, ?, ?)",
+        (guild_id, category, name, created_by),
+    )
+    if cursor.rowcount == 0:
+        return None
+    return cursor.lastrowid
+
+
+async def get_tags(db: Database, guild_id: int, category: str) -> list[dict]:
+    rows = await db.fetch_all(
+        """
+        SELECT gt.id, gt.name, gt.category, COUNT(pt.user_id) AS member_count
+        FROM game_tags gt
+        LEFT JOIN player_tags pt ON gt.id = pt.tag_id
+        WHERE gt.guild_id = ? AND gt.category = ?
+        GROUP BY gt.id
+        ORDER BY member_count DESC, gt.name
+        """,
+        (guild_id, category),
+    )
+    return [dict(r) for r in rows]
+
+
+async def get_all_tags(db: Database, guild_id: int) -> list[dict]:
+    rows = await db.fetch_all(
+        """
+        SELECT gt.id, gt.name, gt.category, COUNT(pt.user_id) AS member_count
+        FROM game_tags gt
+        LEFT JOIN player_tags pt ON gt.id = pt.tag_id
+        WHERE gt.guild_id = ?
+        GROUP BY gt.id
+        ORDER BY gt.category, member_count DESC, gt.name
+        """,
+        (guild_id,),
+    )
+    return [dict(r) for r in rows]
+
+
+async def delete_tag(db: Database, guild_id: int, tag_id: int) -> None:
+    await db.execute("DELETE FROM player_tags WHERE tag_id = ?", (tag_id,))
+    await db.execute("DELETE FROM game_tag_links WHERE tag_id = ?", (tag_id,))
+    await db.execute("DELETE FROM campaign_tag_links WHERE tag_id = ?", (tag_id,))
+    await db.execute(
+        "DELETE FROM game_tags WHERE id = ? AND guild_id = ?", (tag_id, guild_id)
+    )
+
+
+async def rename_tag(db: Database, guild_id: int, tag_id: int, new_name: str) -> None:
+    new_name = new_name.strip()[:50]
+    if not new_name:
+        return
+    await db.execute(
+        "UPDATE game_tags SET name = ? WHERE id = ? AND guild_id = ?",
+        (new_name, tag_id, guild_id),
+    )
+
+
+async def set_player_tags(
+    db: Database, guild_id: int, user_id: int, tag_ids: list[int]
+) -> None:
+    await ensure_guild(db, guild_id)
+    await ensure_user(db, user_id)
+    await db.execute(
+        "DELETE FROM player_tags WHERE guild_id = ? AND user_id = ?",
+        (guild_id, user_id),
+    )
+    if not tag_ids:
+        return
+    tag_rows = await db.fetch_all(
+        "SELECT id, category FROM game_tags WHERE id IN ({}) AND guild_id = ?".format(
+            ",".join("?" for _ in tag_ids)
+        ),
+        tuple(tag_ids) + (guild_id,),
+    )
+    by_category: dict[str, list[int]] = {}
+    for r in tag_rows:
+        by_category.setdefault(r["category"], []).append(r["id"])
+    inserts = []
+    for cat_ids in by_category.values():
+        for tid in cat_ids[:MAX_PICKS_PER_CATEGORY]:
+            inserts.append((guild_id, user_id, tid))
+    if inserts:
+        await db.execute_many(
+            "INSERT OR IGNORE INTO player_tags (guild_id, user_id, tag_id)"
+            " VALUES (?, ?, ?)",
+            inserts,
+        )
+
+
+async def get_player_tags(db: Database, guild_id: int, user_id: int) -> list[dict]:
+    rows = await db.fetch_all(
+        """
+        SELECT gt.id, gt.name, gt.category
+        FROM player_tags pt
+        JOIN game_tags gt ON pt.tag_id = gt.id
+        WHERE pt.guild_id = ? AND pt.user_id = ?
+        ORDER BY gt.category, gt.name
+        """,
+        (guild_id, user_id),
+    )
+    return [dict(r) for r in rows]
+
+
+async def has_player_tags(db: Database, guild_id: int, user_id: int) -> bool:
+    row = await db.fetch_one(
+        "SELECT COUNT(*) as c FROM player_tags WHERE guild_id = ? AND user_id = ?",
+        (guild_id, user_id),
+    )
+    return bool(row and row["c"] > 0)
+
+
+async def get_window_tag_breakdown(
+    db: Database, guild_id: int, date_from: str, date_to: str
+) -> list[dict]:
+    rows = await db.fetch_all(
+        """
+        SELECT a.date, a.block, a.user_id, gt.name AS tag_name, gt.category
+        FROM availability a
+        LEFT JOIN player_tags pt ON a.guild_id = pt.guild_id AND a.user_id = pt.user_id
+        LEFT JOIN game_tags gt ON pt.tag_id = gt.id
+        WHERE a.guild_id = ? AND a.date >= ? AND a.date <= ?
+        """,
+        (guild_id, date_from, date_to),
+    )
+    return [dict(r) for r in rows]
+
+
+async def get_slot_tag_breakdown(
+    db: Database, guild_id: int, date: str, block: str
+) -> list[dict]:
+    rows = await db.fetch_all(
+        """
+        SELECT a.user_id, gt.name AS tag_name, gt.category
+        FROM availability a
+        LEFT JOIN player_tags pt ON a.guild_id = pt.guild_id AND a.user_id = pt.user_id
+        LEFT JOIN game_tags gt ON pt.tag_id = gt.id
+        WHERE a.guild_id = ? AND a.date = ? AND a.block = ?
+        """,
+        (guild_id, date, block),
+    )
+    return [dict(r) for r in rows]
+
+
+async def get_game_tags(db: Database, game_id: int) -> list[dict]:
+    rows = await db.fetch_all(
+        """
+        SELECT gt.id, gt.name, gt.category
+        FROM game_tag_links gtl
+        JOIN game_tags gt ON gtl.tag_id = gt.id
+        WHERE gtl.game_id = ?
+        ORDER BY gt.category, gt.name
+        """,
+        (game_id,),
+    )
+    return [dict(r) for r in rows]
+
+
+async def set_game_tags(db: Database, game_id: int, tag_ids: list[int]) -> None:
+    await db.execute("DELETE FROM game_tag_links WHERE game_id = ?", (game_id,))
+    if not tag_ids:
+        return
+    tag_rows = await db.fetch_all(
+        "SELECT id, category FROM game_tags WHERE id IN ({})".format(
+            ",".join("?" for _ in tag_ids)
+        ),
+        tuple(tag_ids),
+    )
+    seen_categories: set[str] = set()
+    inserts = []
+    for r in tag_rows:
+        if r["category"] not in seen_categories:
+            seen_categories.add(r["category"])
+            inserts.append((game_id, r["id"]))
+    if inserts:
+        await db.execute_many(
+            "INSERT OR IGNORE INTO game_tag_links (game_id, tag_id) VALUES (?, ?)",
+            inserts,
+        )
+
+
+async def get_campaign_tags(db: Database, campaign_id: int) -> list[dict]:
+    rows = await db.fetch_all(
+        """
+        SELECT gt.id, gt.name, gt.category
+        FROM campaign_tag_links ctl
+        JOIN game_tags gt ON ctl.tag_id = gt.id
+        WHERE ctl.campaign_id = ?
+        ORDER BY gt.category, gt.name
+        """,
+        (campaign_id,),
+    )
+    return [dict(r) for r in rows]
+
+
+async def set_campaign_tags(
+    db: Database, campaign_id: int, tag_ids: list[int]
+) -> None:
+    await db.execute(
+        "DELETE FROM campaign_tag_links WHERE campaign_id = ?", (campaign_id,)
+    )
+    if not tag_ids:
+        return
+    tag_rows = await db.fetch_all(
+        "SELECT id, category FROM game_tags WHERE id IN ({})".format(
+            ",".join("?" for _ in tag_ids)
+        ),
+        tuple(tag_ids),
+    )
+    seen_categories: set[str] = set()
+    inserts = []
+    for r in tag_rows:
+        if r["category"] not in seen_categories:
+            seen_categories.add(r["category"])
+            inserts.append((campaign_id, r["id"]))
+    if inserts:
+        await db.execute_many(
+            "INSERT OR IGNORE INTO campaign_tag_links (campaign_id, tag_id)"
+            " VALUES (?, ?)",
+            inserts,
+        )
+
+
 # --- Admin / data management ---
 
 
 async def delete_user_data(db: Database, user_id: int) -> None:
+    await db.execute("DELETE FROM player_tags WHERE user_id = ?", (user_id,))
     await db.execute("DELETE FROM rsvps WHERE user_id = ?", (user_id,))
     await db.execute("DELETE FROM availability WHERE user_id = ?", (user_id,))
     await db.execute("DELETE FROM recurring_availability WHERE user_id = ?", (user_id,))
@@ -646,6 +893,15 @@ async def delete_guild_data(db: Database, guild_id: int) -> None:
     for row in campaign_ids:
         await db.execute("DELETE FROM sessions WHERE campaign_id = ?", (row["id"],))
         await db.execute("DELETE FROM campaign_roster WHERE campaign_id = ?", (row["id"],))
+
+    game_tag_ids = await db.fetch_all(
+        "SELECT id FROM game_tags WHERE guild_id = ?", (guild_id,)
+    )
+    for row in game_tag_ids:
+        await db.execute("DELETE FROM game_tag_links WHERE tag_id = ?", (row["id"],))
+        await db.execute("DELETE FROM campaign_tag_links WHERE tag_id = ?", (row["id"],))
+    await db.execute("DELETE FROM player_tags WHERE guild_id = ?", (guild_id,))
+    await db.execute("DELETE FROM game_tags WHERE guild_id = ?", (guild_id,))
 
     await db.execute("DELETE FROM games WHERE guild_id = ?", (guild_id,))
     await db.execute("DELETE FROM campaigns WHERE guild_id = ?", (guild_id,))
