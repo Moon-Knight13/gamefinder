@@ -133,6 +133,13 @@ class CatalogPickerView(discord.ui.LayoutView):
         )
         save_btn.callback = self._on_save
 
+        custom_btn = discord.ui.Button(
+            label="+ Custom",
+            style=discord.ButtonStyle.secondary,
+            custom_id=f"cseed:custom:{self.guild_id}",
+        )
+        custom_btn.callback = self._on_custom
+
         cancel_btn = discord.ui.Button(
             label="Cancel",
             style=discord.ButtonStyle.grey,
@@ -141,8 +148,8 @@ class CatalogPickerView(discord.ui.LayoutView):
         cancel_btn.callback = self._on_cancel
 
         total = sum(len(s) for s in self.selected.values())
-        items.append(discord.ui.ActionRow(save_btn, cancel_btn))
-        items.append(discord.ui.TextDisplay(f"*{total} selected*"))
+        items.append(discord.ui.ActionRow(save_btn, custom_btn, cancel_btn))
+        items.append(discord.ui.TextDisplay(f"*{total} selected · + Custom for tags not in catalog*"))
 
         c = discord.ui.Container(*items, accent_colour=discord.Colour.blurple())
         self.add_item(c)
@@ -182,6 +189,9 @@ class CatalogPickerView(discord.ui.LayoutView):
         await interaction.response.edit_message(view=done_view)
         self.stop()
 
+    async def _on_custom(self, interaction: discord.Interaction) -> None:
+        await interaction.response.send_modal(AdminAddTagModal(self))
+
     async def _on_cancel(self, interaction: discord.Interaction) -> None:
         cancel_view = discord.ui.LayoutView()
         cancel_view.add_item(discord.ui.Container(
@@ -189,6 +199,46 @@ class CatalogPickerView(discord.ui.LayoutView):
         ))
         await interaction.response.edit_message(view=cancel_view)
         self.stop()
+
+
+class AdminAddTagModal(discord.ui.Modal, title="Add a custom tag"):
+    tag_name = discord.ui.TextInput(
+        label="Name", placeholder="e.g. My Homebrew System", max_length=50
+    )
+    tag_category = discord.ui.TextInput(
+        label="Category (system, tone, or setting)",
+        placeholder="system",
+        max_length=7,
+    )
+
+    def __init__(self, picker_view: CatalogPickerView) -> None:
+        super().__init__()
+        self.picker_view = picker_view
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        cat = self.tag_category.value.strip().lower()
+        name = self.tag_name.value.strip()
+        if cat not in CATEGORY_ORDER:
+            await interaction.response.send_message(
+                "Category must be `system`, `tone`, or `setting`.", ephemeral=True
+            )
+            return
+        if not name:
+            await interaction.response.send_message("Name cannot be empty.", ephemeral=True)
+            return
+
+        existing = [t["name"] for t in await queries.get_tags(
+            self.picker_view.db, self.picker_view.guild_id, cat
+        )]
+        catalog_names = get_catalog_names(CATALOG, cat)
+        match_name, score = find_tag_match(name, existing, catalog_names, ALIAS_INDEX)
+
+        if match_name and score >= MATCH_THRESHOLD:
+            name = match_name
+
+        self.picker_view.selected[cat].add(name)
+        await self.picker_view.build()
+        await interaction.response.edit_message(view=self.picker_view)
 
 
 class TagsCog(commands.Cog):
