@@ -212,3 +212,53 @@ async def test_first_visit_detection(seeded_db):
     prompted = await queries.get_dm_pref(seeded_db, GUILD, USER_A, "prefs_prompted")
     assert not has
     assert prompted is None
+
+
+# --- Formatting functions (Task 3) ---
+
+from bot.cogs.windows import format_tag_breakdown, format_slot_demand
+
+
+def test_format_tag_breakdown_basic():
+    rows = [
+        {"user_id": 1, "tag_name": "D&D 5e", "category": "system"},
+        {"user_id": 2, "tag_name": "D&D 5e", "category": "system"},
+        {"user_id": 1, "tag_name": "Heroic", "category": "tone"},
+        {"user_id": 3, "tag_name": None, "category": None},
+    ]
+    result = format_tag_breakdown(rows)
+    assert "D&D 5e ×2" in result
+    assert "Heroic ×1" in result
+
+
+def test_format_tag_breakdown_empty():
+    result = format_tag_breakdown([])
+    assert result == ""
+
+
+def test_format_tag_breakdown_all_no_pref():
+    rows = [
+        {"user_id": 1, "tag_name": None, "category": None},
+        {"user_id": 2, "tag_name": None, "category": None},
+    ]
+    result = format_tag_breakdown(rows)
+    assert result == ""
+
+
+def test_format_slot_demand():
+    rows = [
+        {"user_id": 1, "tag_name": "D&D 5e", "category": "system"},
+        {"user_id": 2, "tag_name": "D&D 5e", "category": "system"},
+        {"user_id": 3, "tag_name": "Daggerheart", "category": "system"},
+        {"user_id": 1, "tag_name": "Heroic", "category": "tone"},
+        {"user_id": 2, "tag_name": "Heroic", "category": "tone"},
+        {"user_id": 3, "tag_name": "Horror", "category": "tone"},
+        {"user_id": 1, "tag_name": "High Fantasy", "category": "setting"},
+        {"user_id": 4, "tag_name": None, "category": None},
+    ]
+    demand = format_slot_demand(rows)
+    assert demand["system"][0] == ("D&D 5e", 2)
+    assert demand["system"][1] == ("Daggerheart", 1)
+    assert demand["tone"][0] == ("Heroic", 2)
+    assert demand["setting"][0] == ("High Fantasy", 1)
+    assert demand["no_pref"] == 1
