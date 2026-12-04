@@ -34,6 +34,7 @@ fi
 if [[ ! -f ".env" ]]; then
     echo ""
     echo "No .env found. Creating one now."
+    umask 077
     read -rp "Enter your Discord bot token: " token
     if [[ -z "$token" ]]; then
         echo "ERROR: Token cannot be empty."

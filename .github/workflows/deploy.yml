@@ -66,6 +66,14 @@ jobs:
           key: ${{ secrets.OCI_SSH_KEY }}
           script: |
             cd /opt/gamefinder
+            git pull --ff-only
+            cp deploy/docker-compose.prod.yml docker-compose.prod.yml
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d
+            sleep 5
+            if ! docker compose -f docker-compose.prod.yml ps --status running -q | grep -q .; then
+              echo "ERROR: container not running"
+              docker compose -f docker-compose.prod.yml logs --tail=20
+              exit 1
+            fi
             docker compose -f docker-compose.prod.yml ps

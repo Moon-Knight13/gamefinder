@@ -102,6 +102,11 @@ Go to **repo Settings → Secrets and variables → Actions → New repository s
 > **Important:** When pasting `OCI_SSH_KEY`, ensure the private key ends with
 > a newline character. Without it, `appleboy/ssh-action` will fail to authenticate.
 
+> **Security:** After creating the instance, get its SSH host key fingerprint
+> (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the instance) and add
+> it as the `fingerprint` input to the `appleboy/ssh-action` step in
+> `deploy.yml` to prevent MITM attacks on first connection.
+
 ### Creating a Release (triggers deploy)
 
 ```bash
