@@ -61,57 +61,89 @@ sudo sshd -T | grep passwordauthentication  # no
 docker --version         # installed
 ```
 
-## 4. Deploy Bot
+## 4. First Deploy
+
+Run the automated first-deploy script:
 
 ```bash
 ssh ubuntu@<instance-public-ip>
 cd /opt/gamefinder
-
-# Clone repo
 git clone https://github.com/Moon-Knight13/gamefinder.git .
-
-# Create .env (NEVER commit this)
-cat > .env << 'EOF'
-DISCORD_TOKEN=your-bot-token-here
-DB_PATH=/app/data/gamefinder.db
-LOG_LEVEL=INFO
-EOF
-
-# Start
-docker compose up -d
-
-# Verify
-docker compose logs -f --tail=50
-# Should see: "GameFinder ready as ..."
+bash deploy/first-deploy.sh
 ```
 
-## 5. Backups
+The script will:
+1. Copy `deploy/docker-compose.prod.yml` into place
+2. Prompt for your Discord bot token and create `.env`
+3. Pull the latest image from GHCR
+4. Start the bot and show logs
+
+Verify you see "GameFinder ready as ..." in the output.
+
+## 5. CI/CD Pipeline
+
+Deployments are automated via GitHub Actions. The pipeline:
+
+1. **CI** (every push/PR): lint with ruff, run pytest (386 tests)
+2. **CD** (on GitHub release): build ARM64 Docker image, push to GHCR, SSH to OCI instance and restart
+
+The CD workflow lives in `.github/workflows/deploy.yml`.
+
+### GitHub Secrets Setup
+
+Go to **repo Settings → Secrets and variables → Actions → New repository secret** and add:
+
+| Secret | Value |
+|---|---|
+| `OCI_SSH_KEY` | Private SSH key for the OCI instance (must include trailing newline) |
+| `OCI_HOST` | Public IP of the OCI instance |
+| `OCI_USER` | `ubuntu` |
+
+> **Important:** When pasting `OCI_SSH_KEY`, ensure the private key ends with
+> a newline character. Without it, `appleboy/ssh-action` will fail to authenticate.
+
+### Creating a Release (triggers deploy)
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Then go to **GitHub → Releases → Draft a new release**, select the tag, and publish.
+Publishing the release triggers the CD workflow automatically.
+
+## 6. Updates
+
+**Preferred: release-triggered CD** (see above). Create a GitHub release
+and the pipeline handles building, pushing, and deploying.
+
+**Manual fallback** (if CD is not configured yet):
+
+```bash
+ssh ubuntu@<instance-public-ip>
+cd /opt/gamefinder
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+```
+
+## 7. Backups
 
 SQLite DB lives in Docker volume `bot-data`. Back up daily:
 
 ```bash
 # Add to crontab: crontab -e
-0 4 * * * docker compose -f /opt/gamefinder/docker-compose.yml exec -T gamefinder \
+0 4 * * * docker compose -f /opt/gamefinder/docker-compose.prod.yml exec -T gamefinder \
   sqlite3 /app/data/gamefinder.db ".backup /app/data/backup-$(date +\%Y\%m\%d).db"
 ```
 
 For OCI block volume backups (~$2/mo): Console → Block Storage → Boot
 Volumes → Create Backup.
 
-## 6. Updates
-
-```bash
-cd /opt/gamefinder
-git pull
-docker compose build
-docker compose up -d
-```
-
-## 7. Monitoring
+## 8. Monitoring
 
 ```bash
 # Bot logs
-docker compose logs -f
+docker compose -f docker-compose.prod.yml logs -f
 
 # System resources
 htop
@@ -138,3 +170,5 @@ df -h
 - [ ] Container has no-new-privileges, cap_drop ALL
 - [ ] `.env` with token is NOT in git
 - [ ] Pay-As-You-Go account (prevents free tier termination)
+- [ ] GitHub secrets configured (OCI_SSH_KEY, OCI_HOST, OCI_USER)
+- [ ] CD pipeline tested with a release

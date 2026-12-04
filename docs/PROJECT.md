@@ -66,6 +66,8 @@ ruff check .
 docker compose up -d
 ```
 
+Releases auto-deploy via GitHub Actions — see `deploy/DEPLOYMENT.md`.
+
 ## Discord Developer Portal setup
 
 1. Create app at https://discord.com/developers/applications
