@@ -342,15 +342,25 @@ class GamesCog(commands.Cog):
             player_cap=player_cap,
         )
 
+        from bot.cogs.tags import ALIAS_INDEX, CATALOG
+        from bot.utils.tag_matching import MATCH_THRESHOLD, find_tag_match, get_catalog_names
+
         game_tag_ids = []
         tag_names = []
         for cat, val in [("system", system), ("tone", tone), ("setting", setting)]:
             if val:
                 tags = await queries.get_tags(self.bot.db, interaction.guild_id, cat)
-                match = next((t for t in tags if t["name"].lower() == val.lower()), None)
-                if match:
-                    game_tag_ids.append(match["id"])
-                    tag_names.append(match["name"])
+                existing_names = [t["name"] for t in tags]
+                catalog_names = get_catalog_names(CATALOG, cat)
+                match_name, score = find_tag_match(
+                    val, existing_names, catalog_names, ALIAS_INDEX
+                )
+                if match_name and score >= MATCH_THRESHOLD:
+                    val = match_name
+                tag = next((t for t in tags if t["name"].lower() == val.lower()), None)
+                if tag:
+                    game_tag_ids.append(tag["id"])
+                    tag_names.append(tag["name"])
                 else:
                     tid = await queries.create_tag(
                         self.bot.db, interaction.guild_id, cat, val, interaction.user.id
@@ -424,38 +434,39 @@ class GamesCog(commands.Cog):
                     f"RSVP above — open to everyone!"
                 )
 
+    async def _tag_autocomplete(
+        self, interaction: discord.Interaction, current: str, category: str
+    ) -> list[app_commands.Choice[str]]:
+        from bot.cogs.tags import CATALOG
+        from bot.utils.tag_matching import get_catalog_names
+
+        tags = await queries.get_tags(self.bot.db, interaction.guild_id, category)
+        guild_names = [t["name"] for t in tags]
+        catalog_names = get_catalog_names(CATALOG, category)
+        combined = list(dict.fromkeys(guild_names + catalog_names))
+        return [
+            app_commands.Choice(name=n, value=n)
+            for n in combined
+            if current.lower() in n.lower()
+        ][:25]
+
     @game_create.autocomplete("system")
     async def system_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        tags = await queries.get_tags(self.bot.db, interaction.guild_id, "system")
-        return [
-            app_commands.Choice(name=t["name"], value=t["name"])
-            for t in tags
-            if current.lower() in t["name"].lower()
-        ][:25]
+        return await self._tag_autocomplete(interaction, current, "system")
 
     @game_create.autocomplete("tone")
     async def tone_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        tags = await queries.get_tags(self.bot.db, interaction.guild_id, "tone")
-        return [
-            app_commands.Choice(name=t["name"], value=t["name"])
-            for t in tags
-            if current.lower() in t["name"].lower()
-        ][:25]
+        return await self._tag_autocomplete(interaction, current, "tone")
 
     @game_create.autocomplete("setting")
     async def setting_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        tags = await queries.get_tags(self.bot.db, interaction.guild_id, "setting")
-        return [
-            app_commands.Choice(name=t["name"], value=t["name"])
-            for t in tags
-            if current.lower() in t["name"].lower()
-        ][:25]
+        return await self._tag_autocomplete(interaction, current, "setting")
 
     @app_commands.command(name="games", description="List games")
     @app_commands.describe(status="Filter by status (default: open)")

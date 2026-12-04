@@ -646,6 +646,14 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
         self.picker_view = picker_view
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
+        from bot.cogs.tags import ALIAS_INDEX, CATALOG
+        from bot.utils.tag_matching import (
+            MATCH_THRESHOLD,
+            SUGGEST_THRESHOLD,
+            find_tag_match,
+            get_catalog_names,
+        )
+
         cat = self.tag_category.value.strip().lower()
         name = self.tag_name.value.strip()
         if cat not in CATEGORY_ORDER:
@@ -653,24 +661,52 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
                 "Category must be `system`, `tone`, or `setting`.", ephemeral=True
             )
             return
-        tid = await queries.create_tag(
-            self.picker_view.db,
-            self.picker_view.guild_id,
-            cat,
-            name,
-            self.picker_view.user_id,
-        )
+
+        db = self.picker_view.db
+        guild_id = self.picker_view.guild_id
+        user_id = self.picker_view.user_id
+
+        existing_tags = await queries.get_tags(db, guild_id, cat)
+        existing_names = [t["name"] for t in existing_tags]
+        catalog_names = get_catalog_names(CATALOG, cat)
+        match_name, score = find_tag_match(name, existing_names, catalog_names, ALIAS_INDEX)
+
+        if match_name and score >= MATCH_THRESHOLD:
+            tag = next((t for t in existing_tags if t["name"].lower() == match_name.lower()), None)
+            if tag:
+                self.picker_view.selected.add(tag["id"])
+            else:
+                tid = await queries.create_tag(db, guild_id, cat, match_name, user_id)
+                if tid:
+                    self.picker_view.selected.add(tid)
+                else:
+                    tag = next(
+                        (t for t in await queries.get_tags(db, guild_id, cat)
+                         if t["name"].lower() == match_name.lower()), None
+                    )
+                    if tag:
+                        self.picker_view.selected.add(tag["id"])
+            await self.picker_view.build()
+            await interaction.response.edit_message(view=self.picker_view)
+            return
+
+        if match_name and score >= SUGGEST_THRESHOLD:
+            await interaction.response.send_message(
+                f"Did you mean **{match_name}**? Try again with that name.",
+                ephemeral=True,
+            )
+            return
+
+        tid = await queries.create_tag(db, guild_id, cat, name, user_id)
         if tid:
             self.picker_view.selected.add(tid)
         else:
-            tags = await queries.get_tags(
-                self.picker_view.db, self.picker_view.guild_id, cat
+            tag = next(
+                (t for t in await queries.get_tags(db, guild_id, cat)
+                 if t["name"].lower() == name.lower()), None
             )
-            match = next(
-                (t for t in tags if t["name"].lower() == name.lower()), None
-            )
-            if match:
-                self.picker_view.selected.add(match["id"])
+            if tag:
+                self.picker_view.selected.add(tag["id"])
         await self.picker_view.build()
         await interaction.response.edit_message(view=self.picker_view)
 
