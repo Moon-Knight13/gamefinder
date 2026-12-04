@@ -167,7 +167,8 @@ class CalendarGrid(discord.ui.LayoutView):
                 f"\U0001f4c5 **{month_name} {year}** • {date_range_str}\n"
                 f"{slots_header}\n"
                 f"\U0001f7e2 on │ \U0001f501 recurring │ "
-                f"{week_count} this week • {total} total{rec_line}"
+                f"{week_count} this week • {total} total{rec_line}\n"
+                f"*Mark when you could play — not a commitment, just availability*"
             ),
             day_rows[0],
             day_rows[1],
@@ -176,22 +177,9 @@ class CalendarGrid(discord.ui.LayoutView):
             accent_colour=discord.Colour.green(),
         )
 
-        # Footer: show player's preference tags if any
         prefs_enabled = await queries.is_feature_enabled(
             self.db, self.guild_id, "game_preferences"
         )
-        footer_parts = [f"{week_count} this week · {total} total"]
-        if prefs_enabled:
-            player_tags = await queries.get_player_tags(
-                self.db, self.guild_id, self.user_id
-            )
-            if player_tags:
-                cat_emojis = {"system": "\U0001f3b2", "tone": "\U0001f3ad", "setting": "\U0001f30d"}
-                tag_strs = [
-                    f"{cat_emojis.get(t['category'], '')} {t['name']}"
-                    for t in player_tags
-                ]
-                footer_parts.append(" · ".join(tag_strs))
 
         # Container 2: 3 days + action select + nav
         nav_buttons = [prev_btn, next_btn, sync_btn, clear_btn]
@@ -205,7 +193,9 @@ class CalendarGrid(discord.ui.LayoutView):
             discord.ui.ActionRow(*nav_buttons),
         ]
         c2_items.append(
-            discord.ui.TextDisplay(" · ".join(footer_parts))
+            discord.ui.TextDisplay(
+                f"*Taps auto-save · {week_count} this week · {total} total*"
+            )
         )
         c2 = discord.ui.Container(*c2_items)
 
