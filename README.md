@@ -53,8 +53,10 @@ experience — no web links, no external tools, everything inside Discord.
 - **System** — rules you play by (D&D 5e, Pathfinder 2e, Daggerheart, etc.)
 - **Tone** — vibe at the table (Heroic, Grimdark, Horror, Comedy, etc.)
 - **Setting** — world or genre (High Fantasy, Sci-Fi, LOTR, Star Wars, etc.)
-- **Captured during `/available`** — three rows of pill toggles on first visit, skipped on return
-- **Guild-scoped catalog** — grows organically from player input, admins curate
+- **Captured during `/available`** — multi-select dropdowns on first visit, skipped on return
+- **243-entry curated catalog** — grounded from 8 sources (StartPlaying, Groupfinder, RPGGeek, Wikipedia, RPG Trader)
+- **Admin catalog seeding** — `/tags seed` pre-populates server tags from catalog with top-5 defaults per category
+- **Input guards** — `rapidfuzz` prevents near-duplicates ("DnD" → "D&D 5e", typo correction, alias resolution)
 - **DM planning metric** — DMs see aggregate demand across all three dimensions
 
 ### Scheduling Intelligence
@@ -126,6 +128,11 @@ experience — no web links, no external tools, everything inside Discord.
 | Command | Description |
 |---------|-------------|
 | `/setup` | Configure server settings |
+| `/tags seed` | Pre-populate game tags from curated TTRPG catalog (243 entries) |
+| `/tags list` | View all tags on this server with player counts |
+| `/tags add` | Add a tag (from catalog or custom, with fuzzy input guard) |
+| `/tags remove` | Remove a tag (cascades through player/game links) |
+| `/tags rename` | Rename a tag (with duplicate guard) |
 | `/widget` | Post a live stats dashboard that auto-updates hourly |
 | `/nudge` | Prompt members to submit availability |
 | `/stats` | View server scheduling stats |
@@ -138,8 +145,9 @@ experience — no web links, no external tools, everything inside Discord.
 
 1. **Invite the bot** to your Discord server (invite link TBD)
 2. Run `/setup` to configure timezone and scheduling channel
-3. Members run `/available` to mark when they're free
-4. DMs check `/windows` — post games directly from the best windows
+3. Run `/tags seed` to pre-populate game system/tone/setting tags
+4. Members run `/available` to mark when they're free
+5. DMs check `/windows` — post games directly from the best windows
 
 ## Self-Hosting
 
@@ -196,7 +204,7 @@ python -m bot
 
 ```bash
 pip install -e ".[dev]"
-pytest -v          # 186 tests
+pytest -v          # 281 tests
 ruff check .       # lint
 ```
 
@@ -216,15 +224,17 @@ Single-process Python bot. No external services.
 - **SQLite (aiosqlite)** — WAL mode, guild-scoped queries, auto-migration
 - **APScheduler** — auto-purge stale availability, 24h game reminders, session-day pings, hourly widget updates
 - **icalendar** — .ics calendar import
+- **rapidfuzz** — fuzzy string matching for tag deduplication and alias resolution
 
 All times stored UTC. Displayed via Discord `<t:>` timestamps — each viewer
 sees their own timezone automatically.
 
 ### Database Schema
 
-11 tables: `guilds`, `users`, `availability`, `recurring_availability`, `games`,
+13 tables: `guilds`, `users`, `availability`, `recurring_availability`, `games`,
 `rsvps`, `campaigns`, `campaign_roster`, `sessions`, `guild_features`,
-`dm_preferences`. Every query scopes by `guild_id` — no cross-server data leakage.
+`dm_preferences`, `game_tags`, `player_tags`, `game_tag_links`, `campaign_tag_links`.
+Every query scopes by `guild_id` — no cross-server data leakage.
 
 ### Deployment
 
