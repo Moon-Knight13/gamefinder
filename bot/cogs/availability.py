@@ -114,7 +114,7 @@ class CalendarGrid(discord.ui.LayoutView):
             style=discord.ButtonStyle.grey,
             custom_id=f"g:sync:{self.guild_id}:{self.user_id}",
         )
-        sync_btn.callback = self._sync_placeholder
+        sync_btn.callback = self._sync_calendar
 
         clear_btn = discord.ui.Button(
             label="\U0001f5d1 Clear",
@@ -306,9 +306,55 @@ class CalendarGrid(discord.ui.LayoutView):
         await self.build()
         await interaction.response.edit_message(view=self)
 
-    async def _sync_placeholder(self, interaction: discord.Interaction) -> None:
-        await interaction.response.send_message(
-            "\U0001f4c5 Calendar sync coming soon! Use `/available-import` with .ics for now.",
+    async def _sync_calendar(self, interaction: discord.Interaction) -> None:
+        sub = await queries.get_subscription(
+            self.db, self.guild_id, self.user_id
+        )
+        if not sub or not sub["enabled"]:
+            await interaction.response.send_message(
+                "\U0001f4c5 No calendar subscription.\n"
+                "Use `/calendar-sync url` to subscribe your .ics URL,\n"
+                "or `/available-import` to upload a .ics file.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.defer(ephemeral=True)
+        from bot.utils.calendar_sync import (
+            CalendarFetchError,
+            fetch_ics,
+            sync_calendar,
+        )
+        from bot.utils.formatting import get_guild_config, make_block_config
+
+        try:
+            ics_data = await fetch_ics(sub["url"])
+        except CalendarFetchError as e:
+            await interaction.followup.send(
+                f"Fetch failed: {e}", ephemeral=True
+            )
+            return
+
+        config = await get_guild_config(self.db, self.guild_id)
+        bc = make_block_config(config)
+        forecast = config["forecast_weeks"] * 7
+
+        result = await sync_calendar(
+            self.db, self.guild_id, self.user_id,
+            ics_data, config["timezone"], bc,
+            forecast_days=forecast,
+        )
+
+        import datetime
+        now = datetime.datetime.now(datetime.UTC).isoformat()
+        await queries.update_subscription_status(
+            self.db, self.guild_id, self.user_id, now, None
+        )
+
+        await self.build()
+        await interaction.followup.send(
+            f"\U0001f4c5 Synced: {result.blocks_synced} free, "
+            f"{result.blocks_busy} busy.",
             ephemeral=True,
         )
 
