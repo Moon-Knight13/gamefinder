@@ -119,6 +119,51 @@ class Database:
                 );
             """)
             await self._conn.commit()
+        # v6: game_tags, player_tags, game_tag_links, campaign_tag_links
+        if "game_tags" not in table_names:
+            tables_refresh = await self._conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+            table_names = {r[0] for r in await tables_refresh.fetchall()}
+        if "game_tags" not in table_names:
+            await self._conn.executescript("""
+                CREATE TABLE IF NOT EXISTS game_tags (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER NOT NULL,
+                    category TEXT NOT NULL CHECK (category IN ('system', 'tone', 'setting')),
+                    name TEXT NOT NULL COLLATE NOCASE,
+                    created_by INTEGER NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+                    UNIQUE (guild_id, category, name),
+                    FOREIGN KEY (guild_id) REFERENCES guilds(guild_id),
+                    FOREIGN KEY (created_by) REFERENCES users(user_id)
+                );
+                CREATE TABLE IF NOT EXISTS player_tags (
+                    guild_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    tag_id INTEGER NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+                    PRIMARY KEY (guild_id, user_id, tag_id),
+                    FOREIGN KEY (guild_id) REFERENCES guilds(guild_id),
+                    FOREIGN KEY (user_id) REFERENCES users(user_id),
+                    FOREIGN KEY (tag_id) REFERENCES game_tags(id)
+                );
+                CREATE TABLE IF NOT EXISTS game_tag_links (
+                    game_id INTEGER NOT NULL,
+                    tag_id INTEGER NOT NULL,
+                    PRIMARY KEY (game_id, tag_id),
+                    FOREIGN KEY (game_id) REFERENCES games(id),
+                    FOREIGN KEY (tag_id) REFERENCES game_tags(id)
+                );
+                CREATE TABLE IF NOT EXISTS campaign_tag_links (
+                    campaign_id INTEGER NOT NULL,
+                    tag_id INTEGER NOT NULL,
+                    PRIMARY KEY (campaign_id, tag_id),
+                    FOREIGN KEY (campaign_id) REFERENCES campaigns(id),
+                    FOREIGN KEY (tag_id) REFERENCES game_tags(id)
+                );
+            """)
+            await self._conn.commit()
 
 
 _SCHEMA = """
@@ -263,5 +308,44 @@ CREATE TABLE IF NOT EXISTS dm_preferences (
     PRIMARY KEY (guild_id, user_id, key),
     FOREIGN KEY (guild_id) REFERENCES guilds(guild_id),
     FOREIGN KEY (user_id) REFERENCES users(user_id)
+);
+
+CREATE TABLE IF NOT EXISTS game_tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('system', 'tone', 'setting')),
+    name TEXT NOT NULL COLLATE NOCASE,
+    created_by INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    UNIQUE (guild_id, category, name),
+    FOREIGN KEY (guild_id) REFERENCES guilds(guild_id),
+    FOREIGN KEY (created_by) REFERENCES users(user_id)
+);
+
+CREATE TABLE IF NOT EXISTS player_tags (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    PRIMARY KEY (guild_id, user_id, tag_id),
+    FOREIGN KEY (guild_id) REFERENCES guilds(guild_id),
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
+    FOREIGN KEY (tag_id) REFERENCES game_tags(id)
+);
+
+CREATE TABLE IF NOT EXISTS game_tag_links (
+    game_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+    PRIMARY KEY (game_id, tag_id),
+    FOREIGN KEY (game_id) REFERENCES games(id),
+    FOREIGN KEY (tag_id) REFERENCES game_tags(id)
+);
+
+CREATE TABLE IF NOT EXISTS campaign_tag_links (
+    campaign_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+    PRIMARY KEY (campaign_id, tag_id),
+    FOREIGN KEY (campaign_id) REFERENCES campaigns(id),
+    FOREIGN KEY (tag_id) REFERENCES game_tags(id)
 );
 """
