@@ -34,15 +34,25 @@ experience — no web links, no external tools, everything inside Discord.
 - **Calendar import** — attach .ics file, bot maps free periods to blocks
 - **Week navigation** — browse up to 26 weeks ahead
 
+### Game Preferences (3 Dimensions)
+- **System** — rules you play by (D&D 5e, Pathfinder 2e, Daggerheart, etc.)
+- **Tone** — vibe at the table (Heroic, Grimdark, Horror, Comedy, etc.)
+- **Setting** — world or genre (High Fantasy, Sci-Fi, LOTR, Star Wars, etc.)
+- **Captured during `/available`** — three rows of pill toggles on first visit, skipped on return
+- **Guild-scoped catalog** — grows organically from player input, admins curate
+- **DM planning metric** — DMs see aggregate demand across all three dimensions
+
 ### Scheduling Intelligence
 - **Oneshot windows** — best single dates ranked by player count, with Post Game buttons
-- **Campaign-viable slots** — same players consistently free across 3+ weeks
+- **Campaign-viable slots** — same players consistently free across 3+ weeks, with preference overlap
+- **Preference demand** — each window shows top system/tone/setting demand ("D&D 5e ×5 · Heroic ×4 · High Fantasy ×5")
 - **Combined view** — both in one `/windows` response so DMs see the full landscape
 - **Matchmaking language** — "9 players could fill your table" with one-click game posting
 
 ### Game Posting & RSVP
 - **Five-tier RSVP** — Going, Maybe, Can't Make It, Spectator, Waitlist
-- **Targeted notifications** — bot @-mentions players who marked that slot available
+- **System/Tone/Setting tags** — games carry up to 3 tags, one per category
+- **Targeted notifications** — bot @-mentions matching-preference players first, then others
 - **Auto Discord Events** — created when Going reaches player cap
 - **Private DMs** — Going players receive the event link to get reminders
 - **Full CRUD** — create, edit, cancel, list games (filter by status)
