@@ -73,7 +73,7 @@
     {"name": "Stars Without Number", "aliases": ["swn"]},
     {"name": "GURPS", "aliases": ["generic universal roleplaying"]},
     {"name": "Traveller", "aliases": ["traveler"]},
-    {"name": "The Witcher RPG", "aliases": ["witcher"]},
+    {"name": "The Witcher", "aliases": ["witcher", "witcher rpg", "the witcher rpg"]},
     {"name": "Dungeon World", "aliases": ["dw"]},
     {"name": "Cairn"},
     {"name": "Dolmenwood"},
