@@ -806,16 +806,20 @@ async def get_game_tags(db: Database, game_id: int) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-async def set_game_tags(db: Database, game_id: int, tag_ids: list[int]) -> None:
+async def set_game_tags(
+    db: Database, game_id: int, tag_ids: list[int], guild_id: int = 0
+) -> None:
     await db.execute("DELETE FROM game_tag_links WHERE game_id = ?", (game_id,))
     if not tag_ids:
         return
-    tag_rows = await db.fetch_all(
-        "SELECT id, category FROM game_tags WHERE id IN ({})".format(
-            ",".join("?" for _ in tag_ids)
-        ),
-        tuple(tag_ids),
+    query = "SELECT id, category FROM game_tags WHERE id IN ({})".format(
+        ",".join("?" for _ in tag_ids)
     )
+    params = tuple(tag_ids)
+    if guild_id:
+        query += " AND guild_id = ?"
+        params += (guild_id,)
+    tag_rows = await db.fetch_all(query, params)
     seen_categories: set[str] = set()
     inserts = []
     for r in tag_rows:
@@ -844,19 +848,21 @@ async def get_campaign_tags(db: Database, campaign_id: int) -> list[dict]:
 
 
 async def set_campaign_tags(
-    db: Database, campaign_id: int, tag_ids: list[int]
+    db: Database, campaign_id: int, tag_ids: list[int], guild_id: int = 0
 ) -> None:
     await db.execute(
         "DELETE FROM campaign_tag_links WHERE campaign_id = ?", (campaign_id,)
     )
     if not tag_ids:
         return
-    tag_rows = await db.fetch_all(
-        "SELECT id, category FROM game_tags WHERE id IN ({})".format(
-            ",".join("?" for _ in tag_ids)
-        ),
-        tuple(tag_ids),
+    query = "SELECT id, category FROM game_tags WHERE id IN ({})".format(
+        ",".join("?" for _ in tag_ids)
     )
+    params = tuple(tag_ids)
+    if guild_id:
+        query += " AND guild_id = ?"
+        params += (guild_id,)
+    tag_rows = await db.fetch_all(query, params)
     seen_categories: set[str] = set()
     inserts = []
     for r in tag_rows:

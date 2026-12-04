@@ -294,7 +294,9 @@ class CampaignsCog(commands.Cog):
                     if tid:
                         campaign_tag_ids.append(tid)
         if campaign_tag_ids:
-            await queries.set_campaign_tags(self.bot.db, campaign_id, campaign_tag_ids)
+            await queries.set_campaign_tags(
+                self.bot.db, campaign_id, campaign_tag_ids, interaction.guild_id
+            )
 
         await queries.add_to_roster(
             self.bot.db, interaction.guild_id, campaign_id, interaction.user.id

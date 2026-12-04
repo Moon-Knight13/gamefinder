@@ -662,6 +662,15 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
         )
         if tid:
             self.picker_view.selected.add(tid)
+        else:
+            tags = await queries.get_tags(
+                self.picker_view.db, self.picker_view.guild_id, cat
+            )
+            match = next(
+                (t for t in tags if t["name"].lower() == name.lower()), None
+            )
+            if match:
+                self.picker_view.selected.add(match["id"])
         await self.picker_view.build()
         await interaction.response.edit_message(view=self.picker_view)
 
@@ -676,6 +685,7 @@ class PreferencePickerView(discord.ui.LayoutView):
         self.user_id = user_id
         self.on_done = on_done
         self.selected: set[int] = set()
+        self._loaded = False
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
         error_id = make_error_id()
@@ -684,9 +694,11 @@ class PreferencePickerView(discord.ui.LayoutView):
 
     async def build(self) -> None:
         self.clear_items()
-        existing = await queries.get_player_tags(self.db, self.guild_id, self.user_id)
-        if existing and not self.selected:
-            self.selected = {t["id"] for t in existing}
+        if not self._loaded:
+            existing = await queries.get_player_tags(self.db, self.guild_id, self.user_id)
+            if existing:
+                self.selected = {t["id"] for t in existing}
+            self._loaded = True
 
         header = discord.ui.TextDisplay(
             "\U0001f3b2 **What kind of games do you enjoy?**\n"
