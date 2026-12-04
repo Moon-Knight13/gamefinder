@@ -31,7 +31,7 @@ def load_catalog(path: str) -> dict:
         return data
     except (FileNotFoundError, json.JSONDecodeError):
         log.warning("Failed to load TTRPG catalog from %s", path)
-        return dict(_EMPTY_CATALOG)
+        return {"system": [], "tone": [], "setting": [], "_meta": {"defaults": {}}}
 
 
 def build_alias_index(catalog: dict) -> dict[str, str]:

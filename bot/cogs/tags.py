@@ -56,6 +56,7 @@ class CatalogPickerView(discord.ui.LayoutView):
             "tone": set(),
             "setting": set(),
         }
+        self._initialized = False
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
         error_id = make_error_id()
@@ -84,12 +85,11 @@ class CatalogPickerView(discord.ui.LayoutView):
             catalog_names = get_catalog_names(CATALOG, cat)
             default_names = get_default_names(CATALOG, cat)
 
-            if has_any_tags:
-                pre_selected = existing_by_cat[cat]
-            else:
-                pre_selected = set(default_names)
-
-            self.selected[cat] = set(pre_selected)
+            if not self._initialized:
+                if has_any_tags:
+                    self.selected[cat] = set(existing_by_cat[cat])
+                else:
+                    self.selected[cat] = set(default_names)
 
             options = []
             seen = set()
@@ -119,6 +119,8 @@ class CatalogPickerView(discord.ui.LayoutView):
             select.callback = self._make_select_callback(cat)
             items.append(discord.ui.TextDisplay(f"**{label}**"))
             items.append(discord.ui.ActionRow(select))
+
+        self._initialized = True
 
         save_btn = discord.ui.Button(
             label="Save",
