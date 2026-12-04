@@ -221,6 +221,9 @@ class CampaignsCog(commands.Cog):
         cadence="Weekly or biweekly",
         player_min="Minimum players needed (default 3)",
         player_max="Maximum roster size (default 6)",
+        system="Game system (e.g. D&D 5e)",
+        tone="Tone/vibe (e.g. Heroic, Grimdark)",
+        setting="Setting/world (e.g. High Fantasy, Star Wars)",
     )
     @app_commands.choices(
         day=[app_commands.Choice(name=d, value=i) for i, d in enumerate(DAY_NAMES)],
@@ -246,6 +249,9 @@ class CampaignsCog(commands.Cog):
         cadence: app_commands.Choice[str] = None,
         player_min: int = 3,
         player_max: int = 6,
+        system: str | None = None,
+        tone: str | None = None,
+        setting: str | None = None,
     ) -> None:
         if not 1 <= sessions <= MAX_SESSIONS:
             await interaction.response.send_message(
@@ -274,7 +280,22 @@ class CampaignsCog(commands.Cog):
             player_max=player_max,
         )
 
-        # Add creator to roster
+        campaign_tag_ids = []
+        for cat, val in [("system", system), ("tone", tone), ("setting", setting)]:
+            if val:
+                tags = await queries.get_tags(self.bot.db, interaction.guild_id, cat)
+                match = next((t for t in tags if t["name"].lower() == val.lower()), None)
+                if match:
+                    campaign_tag_ids.append(match["id"])
+                else:
+                    tid = await queries.create_tag(
+                        self.bot.db, interaction.guild_id, cat, val, interaction.user.id
+                    )
+                    if tid:
+                        campaign_tag_ids.append(tid)
+        if campaign_tag_ids:
+            await queries.set_campaign_tags(self.bot.db, campaign_id, campaign_tag_ids)
+
         await queries.add_to_roster(
             self.bot.db, interaction.guild_id, campaign_id, interaction.user.id
         )

@@ -62,6 +62,26 @@ def _format_rsvp_field(counts: dict[str, int]) -> str:
     return "  |  ".join(parts)
 
 
+async def sort_notification_targets(
+    db, guild_id: int, user_ids: list[int], game_tag_ids: list[int]
+) -> list[int]:
+    if not game_tag_ids or not user_ids:
+        return list(user_ids)
+    tag_set = set(game_tag_ids)
+    matching = []
+    no_pref = []
+    others = []
+    for uid in user_ids:
+        player_tags = await queries.get_player_tags(db, guild_id, uid)
+        if not player_tags:
+            no_pref.append(uid)
+        elif any(t["id"] in tag_set for t in player_tags):
+            matching.append(uid)
+        else:
+            others.append(uid)
+    return matching + no_pref + others
+
+
 async def create_game_event(
     bot, guild: discord.Guild, game: dict, game_id: int, guild_id: int
 ) -> discord.ScheduledEvent | None:
@@ -276,6 +296,9 @@ class GamesCog(commands.Cog):
         date="Date for the game (YYYY-MM-DD)",
         block="Time block: morning, afternoon, or evening",
         player_cap="Maximum player count",
+        system="Game system (e.g. D&D 5e)",
+        tone="Tone/vibe (e.g. Heroic, Grimdark)",
+        setting="Setting/world (e.g. High Fantasy, Star Wars)",
     )
     @app_commands.choices(
         block=[
@@ -293,6 +316,9 @@ class GamesCog(commands.Cog):
         date: str,
         block: app_commands.Choice[str],
         player_cap: int = 5,
+        system: str | None = None,
+        tone: str | None = None,
+        setting: str | None = None,
     ) -> None:
         if not validate_date(date):
             await interaction.response.send_message(
@@ -316,11 +342,34 @@ class GamesCog(commands.Cog):
             player_cap=player_cap,
         )
 
+        game_tag_ids = []
+        tag_names = []
+        for cat, val in [("system", system), ("tone", tone), ("setting", setting)]:
+            if val:
+                tags = await queries.get_tags(self.bot.db, interaction.guild_id, cat)
+                match = next((t for t in tags if t["name"].lower() == val.lower()), None)
+                if match:
+                    game_tag_ids.append(match["id"])
+                    tag_names.append(match["name"])
+                else:
+                    tid = await queries.create_tag(
+                        self.bot.db, interaction.guild_id, cat, val, interaction.user.id
+                    )
+                    if tid:
+                        game_tag_ids.append(tid)
+                        tag_names.append(val)
+        if game_tag_ids:
+            await queries.set_game_tags(self.bot.db, game_id, game_tag_ids)
+
         when_str = slot_to_discord_time(date, block.value, config["timezone"], bc)
+
+        tag_line = ""
+        if tag_names:
+            tag_line = " · ".join(tag_names) + "\n"
 
         embed = discord.Embed(
             title=f"\U0001f3b2 {title}",
-            description=description,
+            description=f"{tag_line}{description}",
             color=discord.Color.blue(),
         )
         embed.add_field(
@@ -353,20 +402,58 @@ class GamesCog(commands.Cog):
             self.bot.db, game_id, interaction.guild_id, msg.id, msg.channel.id
         )
 
-        # Ping available users
         available_users = await queries.get_available_users(
             self.bot.db, interaction.guild_id, date, block.value
         )
         if available_users:
-            mentions = [f"<@{u['user_id']}>" for u in available_users]
+            user_ids = [u["user_id"] for u in available_users]
+            sorted_ids = await sort_notification_targets(
+                self.bot.db, interaction.guild_id, user_ids, game_tag_ids
+            )
+            mentions = [f"<@{uid}>" for uid in sorted_ids]
+            tag_note = f" ({', '.join(tag_names)})" if tag_names else ""
             batch_size = 15
             for i in range(0, len(mentions), batch_size):
                 batch = mentions[i : i + batch_size]
                 await post_channel.send(
-                    f"\U0001f3b2 **{title}** posted for **{date} {BLOCK_LABELS[block.value]}**!\n"
+                    f"\U0001f3b2 **{title}**{tag_note} posted for "
+                    f"**{date} {BLOCK_LABELS[block.value]}**!\n"
                     f"Based on your availability: {' '.join(batch)}\n"
                     f"RSVP above — open to everyone!"
                 )
+
+    @game_create.autocomplete("system")
+    async def system_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        tags = await queries.get_tags(self.bot.db, interaction.guild_id, "system")
+        return [
+            app_commands.Choice(name=t["name"], value=t["name"])
+            for t in tags
+            if current.lower() in t["name"].lower()
+        ][:25]
+
+    @game_create.autocomplete("tone")
+    async def tone_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        tags = await queries.get_tags(self.bot.db, interaction.guild_id, "tone")
+        return [
+            app_commands.Choice(name=t["name"], value=t["name"])
+            for t in tags
+            if current.lower() in t["name"].lower()
+        ][:25]
+
+    @game_create.autocomplete("setting")
+    async def setting_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        tags = await queries.get_tags(self.bot.db, interaction.guild_id, "setting")
+        return [
+            app_commands.Choice(name=t["name"], value=t["name"])
+            for t in tags
+            if current.lower() in t["name"].lower()
+        ][:25]
 
     @app_commands.command(name="games", description="List games")
     @app_commands.describe(status="Filter by status (default: open)")
