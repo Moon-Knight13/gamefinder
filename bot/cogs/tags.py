@@ -76,7 +76,8 @@ class CatalogPickerView(discord.ui.LayoutView):
         items: list = [
             discord.ui.TextDisplay(
                 "\U0001f3b2 **Seed Game Tags from Catalog**\n"
-                "Pick tags for your server. Players see these as preference options."
+                "Use the dropdowns below to select which tags players can pick from.\n"
+                "Defaults are pre-selected — adjust to fit your server, then hit **Save**."
             ),
         ]
 
@@ -109,15 +110,18 @@ class CatalogPickerView(discord.ui.LayoutView):
                 items.append(discord.ui.TextDisplay(f"{label} — *no catalog entries*"))
                 continue
 
+            sel_count = len(self.selected[cat])
             select = discord.ui.Select(
                 custom_id=f"cseed:{cat}:{self.guild_id}",
-                placeholder=f"Select {label.split(' ', 1)[1]} tags...",
+                placeholder=f"Tap to pick {label.split(' ', 1)[1]} tags...",
                 min_values=0,
                 max_values=len(options),
                 options=options,
             )
             select.callback = self._make_select_callback(cat)
-            items.append(discord.ui.TextDisplay(f"**{label}**"))
+            items.append(discord.ui.TextDisplay(
+                f"**{label}** — {sel_count} selected ▼"
+            ))
             items.append(discord.ui.ActionRow(select))
 
         self._initialized = True
