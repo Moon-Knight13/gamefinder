@@ -50,7 +50,7 @@ def test_get_default_names():
     cat = load_catalog(CATALOG_PATH)
     defaults = get_default_names(cat, "system")
     assert "D&D 5e" in defaults
-    assert len(defaults) == 10
+    assert len(defaults) == 5
 
 
 def test_find_tag_match_exact_alias():

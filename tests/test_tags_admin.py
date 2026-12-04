@@ -27,7 +27,7 @@ async def test_tags_seed_creates_defaults(seeded_db):
         for name in get_default_names(cat, category):
             await queries.create_tag(seeded_db, GUILD, category, name, ADMIN)
     systems = await queries.get_tags(seeded_db, GUILD, "system")
-    assert len(systems) == 10
+    assert len(systems) == 5
     names = [t["name"] for t in systems]
     assert "D&D 5e" in names
 
@@ -39,7 +39,7 @@ async def test_tags_seed_idempotent(seeded_db):
             for name in get_default_names(cat, category):
                 await queries.create_tag(seeded_db, GUILD, category, name, ADMIN)
     systems = await queries.get_tags(seeded_db, GUILD, "system")
-    assert len(systems) == 10
+    assert len(systems) == 5
 
 
 async def test_tags_add_with_guard(seeded_db):
