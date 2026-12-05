@@ -30,6 +30,7 @@ def _collect_busy_intervals(
 ) -> list[tuple[datetime.datetime, datetime.datetime]]:
     try:
         import recurring_ical_events
+
         events = recurring_ical_events.of(cal).between(
             start_date, end_date + datetime.timedelta(days=1)
         )
@@ -47,25 +48,15 @@ def _collect_busy_intervals(
         start_val = dtstart.dt
         if dtend:
             end_val = dtend.dt
-        elif isinstance(start_val, datetime.date) and not isinstance(
-            start_val, datetime.datetime
-        ):
+        elif isinstance(start_val, datetime.date) and not isinstance(start_val, datetime.datetime):
             end_val = start_val + datetime.timedelta(days=1)
         else:
             end_val = start_val + datetime.timedelta(hours=1)
 
-        if isinstance(start_val, datetime.date) and not isinstance(
-            start_val, datetime.datetime
-        ):
-            start_dt = datetime.datetime.combine(
-                start_val, datetime.time.min, tzinfo=tz
-            )
-            if isinstance(end_val, datetime.date) and not isinstance(
-                end_val, datetime.datetime
-            ):
-                end_dt = datetime.datetime.combine(
-                    end_val, datetime.time.min, tzinfo=tz
-                )
+        if isinstance(start_val, datetime.date) and not isinstance(start_val, datetime.datetime):
+            start_dt = datetime.datetime.combine(start_val, datetime.time.min, tzinfo=tz)
+            if isinstance(end_val, datetime.date) and not isinstance(end_val, datetime.datetime):
+                end_dt = datetime.datetime.combine(end_val, datetime.time.min, tzinfo=tz)
             else:
                 end_dt = end_val
                 if end_dt.tzinfo is None:
@@ -78,12 +69,8 @@ def _collect_busy_intervals(
             if isinstance(end_dt, datetime.datetime) and end_dt.tzinfo is None:
                 end_dt = end_dt.replace(tzinfo=tz)
 
-        if isinstance(end_dt, datetime.date) and not isinstance(
-            end_dt, datetime.datetime
-        ):
-            end_dt = datetime.datetime.combine(
-                end_dt, datetime.time.max, tzinfo=tz
-            )
+        if isinstance(end_dt, datetime.date) and not isinstance(end_dt, datetime.datetime):
+            end_dt = datetime.datetime.combine(end_dt, datetime.time.max, tzinfo=tz)
 
         intervals.append((start_dt.astimezone(tz), end_dt.astimezone(tz)))
 
@@ -99,12 +86,8 @@ def _block_overlaps_any(
 ) -> bool:
     block_start_h = getattr(bc, f"{block}_start")
     block_end_h = getattr(bc, f"{block}_end")
-    bs = datetime.datetime.combine(
-        day, datetime.time(block_start_h), tzinfo=tz
-    )
-    be = datetime.datetime.combine(
-        day, datetime.time(block_end_h), tzinfo=tz
-    )
+    bs = datetime.datetime.combine(day, datetime.time(block_start_h), tzinfo=tz)
+    be = datetime.datetime.combine(day, datetime.time(block_end_h), tzinfo=tz)
     return any(ev_start < be and ev_end > bs for ev_start, ev_end in intervals)
 
 
@@ -139,9 +122,7 @@ async def sync_calendar(
                     result.blocks_suppressed_skipped += 1
                 continue
 
-            busy = _block_overlaps_any(
-                current, block, block_config, tz, intervals
-            )
+            busy = _block_overlaps_any(current, block, block_config, tz, intervals)
 
             if busy:
                 await queries.delete_calendar_availability(
@@ -150,7 +131,11 @@ async def sync_calendar(
                 result.blocks_busy += 1
             else:
                 await queries.upsert_availability_with_source(
-                    db, guild_id, user_id, current.isoformat(), block,
+                    db,
+                    guild_id,
+                    user_id,
+                    current.isoformat(),
+                    block,
                     "calendar",
                 )
                 result.blocks_synced += 1
@@ -179,12 +164,8 @@ def generate_test_ics(events: list[dict]) -> bytes:
         else:
             tz_str = ev_data.get("tz", "UTC")
             tz = ZoneInfo(tz_str)
-            start = datetime.datetime.fromisoformat(
-                ev_data["start"]
-            ).replace(tzinfo=tz)
-            end = datetime.datetime.fromisoformat(
-                ev_data["end"]
-            ).replace(tzinfo=tz)
+            start = datetime.datetime.fromisoformat(ev_data["start"]).replace(tzinfo=tz)
+            end = datetime.datetime.fromisoformat(ev_data["end"]).replace(tzinfo=tz)
             event.add("dtstart", start)
             event.add("dtend", end)
 
@@ -217,9 +198,7 @@ def mask_url(url: str) -> str:
     return url[:30] + "..." + url[-6:]
 
 
-async def fetch_ics(
-    url: str, max_timeout: int = 10, max_size: int = 5_242_880
-) -> bytes:
+async def fetch_ics(url: str, max_timeout: int = 10, max_size: int = 5_242_880) -> bytes:
     import aiohttp
 
     try:

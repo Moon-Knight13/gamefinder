@@ -40,9 +40,7 @@ async def test_tags_add_input_guard_resolves(ready):
 
 async def test_tags_add_novel_tag(ready):
     inter = ready.interaction(GUILD, ADMIN)
-    await tags_add.callback(
-        inter, category=MockChoice("System", "system"), name="My Custom System"
-    )
+    await tags_add.callback(inter, category=MockChoice("System", "system"), name="My Custom System")
     assert "My Custom System" in inter.response.last_send["content"]
     tags = await queries.get_tags(ready.db, GUILD, "system")
     assert any(t["name"] == "My Custom System" for t in tags)

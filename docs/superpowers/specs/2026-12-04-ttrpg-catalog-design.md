@@ -112,34 +112,36 @@ Central matching logic used by all tag entry points. **Catalog protects all guil
 ```python
 from rapidfuzz import process, fuzz, utils
 
-MATCH_THRESHOLD = 80       # auto-use existing tag
-SUGGEST_THRESHOLD = 65     # "Did you mean X?" prompt
+MATCH_THRESHOLD = 80  # auto-use existing tag
+SUGGEST_THRESHOLD = 65  # "Did you mean X?" prompt
+
 
 def find_tag_match(input_name, existing_tags, catalog_entries, catalog_aliases):
     """Returns (canonical_name, confidence) or (None, 0).
-    
+
     Checks in order:
     1. Catalog alias index (exact normalized match)
     2. Fuzzy match against existing guild tags + catalog canonical names
     """
     normalized = input_name.strip().lower()
-    
+
     # 1. Check catalog alias index (exact match on normalized)
     if normalized in catalog_aliases:
         return catalog_aliases[normalized], 100
-    
+
     # 2. Fuzzy match against existing guild tags + catalog entries
     all_candidates = list(set(existing_tags + catalog_entries))
     if all_candidates:
         result = process.extractOne(
-            input_name, all_candidates,
+            input_name,
+            all_candidates,
             scorer=fuzz.WRatio,
             score_cutoff=SUGGEST_THRESHOLD,
             processor=utils.default_process,
         )
         if result:
             return result[0], result[1]
-    
+
     return None, 0
 ```
 
@@ -200,7 +202,7 @@ Pick tags for your server. Players will see these as options.
 [✓ D&D 5e] [✓ Pathfinder 2e] [Call of Cthulhu] [FATE Core] [Mothership]
 [Blades in the Dark] [Savage Worlds] [Shadowrun] ...
 
-**🎭 Tone**  
+**🎭 Tone**
 [✓ Heroic] [Grimdark] [Horror] [Comedy] ...
 
 **🌍 Setting**

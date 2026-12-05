@@ -93,9 +93,7 @@ async def test_campaign_status(ready):
 
 async def test_campaign_status_not_found(ready):
     inter = ready.interaction(GUILD, USER)
-    await ready.campaigns.campaign_status.callback(
-        ready.campaigns, inter, campaign_id=99999
-    )
+    await ready.campaigns.campaign_status.callback(ready.campaigns, inter, campaign_id=99999)
     assert "not found" in inter.response.last_send["content"].lower()
 
 

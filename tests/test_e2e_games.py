@@ -154,9 +154,7 @@ async def test_game_edit_by_creator(ready):
     games = await queries.list_games(ready.db, GUILD)
     gid = games[0]["id"]
     inter2 = ready.interaction(GUILD, USER)
-    await ready.games.game_edit.callback(
-        ready.games, inter2, game_id=gid, title="Edited Title"
-    )
+    await ready.games.game_edit.callback(ready.games, inter2, game_id=gid, title="Edited Title")
     game = await queries.get_game(ready.db, gid, GUILD)
     assert game["title"] == "Edited Title"
 

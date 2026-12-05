@@ -25,9 +25,7 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
     "game_day_pings": "Channel pings on game day",
     "auto_events": "Auto-create Discord Events at quorum",
     "player_pings": "Ping available players when a game is posted",
-    "game_preferences": (
-        "Game preferences — system, tone, setting tags (/available step 1)"
-    ),
+    "game_preferences": ("Game preferences — system, tone, setting tags (/available step 1)"),
 }
 
 DM_PREF_DESCRIPTIONS: dict[str, str] = {
@@ -45,9 +43,7 @@ def require_feature(feature: str):
     def decorator(func):
         @functools.wraps(func)
         async def wrapper(self, interaction: discord.Interaction, *args, **kwargs):
-            enabled = await queries.is_feature_enabled(
-                self.bot.db, interaction.guild_id, feature
-            )
+            enabled = await queries.is_feature_enabled(self.bot.db, interaction.guild_id, feature)
             if not enabled:
                 await interaction.response.send_message(
                     f"**{feature}** is disabled on this server. "
@@ -135,9 +131,7 @@ async def config_show(interaction: discord.Interaction) -> None:
     toggle="Turn on or off",
 )
 @app_commands.choices(
-    name=[
-        app_commands.Choice(name=f, value=f) for f in sorted(queries.VALID_FEATURES)
-    ],
+    name=[app_commands.Choice(name=f, value=f) for f in sorted(queries.VALID_FEATURES)],
     toggle=[
         app_commands.Choice(name="on", value="on"),
         app_commands.Choice(name="off", value="off"),
@@ -162,9 +156,7 @@ async def config_feature(
 @prefs_group.command(name="show", description="View your DM preferences for this server")
 async def prefs_show(interaction: discord.Interaction) -> None:
     bot = interaction.client
-    prefs = await queries.get_all_dm_prefs(
-        bot.db, interaction.guild_id, interaction.user.id
-    )
+    prefs = await queries.get_all_dm_prefs(bot.db, interaction.guild_id, interaction.user.id)
 
     lines = ["**Your DM Preferences**"]
     for key, value in prefs.items():
@@ -182,9 +174,7 @@ async def prefs_show(interaction: discord.Interaction) -> None:
 @prefs_group.command(name="set", description="Set a DM preference for this server")
 @app_commands.describe(key="Preference to set", value="New value")
 @app_commands.choices(
-    key=[
-        app_commands.Choice(name=k, value=k) for k in sorted(queries.VALID_DM_PREF_KEYS)
-    ]
+    key=[app_commands.Choice(name=k, value=k) for k in sorted(queries.VALID_DM_PREF_KEYS)]
 )
 async def prefs_set(
     interaction: discord.Interaction,
@@ -221,12 +211,8 @@ async def prefs_set(
             return
         value = str(int_val)
 
-    await queries.set_dm_pref(
-        bot.db, interaction.guild_id, interaction.user.id, key.value, value
-    )
-    await interaction.response.send_message(
-        f"Set **{key.value}** to `{value}`.", ephemeral=True
-    )
+    await queries.set_dm_pref(bot.db, interaction.guild_id, interaction.user.id, key.value, value)
+    await interaction.response.send_message(f"Set **{key.value}** to `{value}`.", ephemeral=True)
 
 
 async def setup(bot: GameFinder) -> None:

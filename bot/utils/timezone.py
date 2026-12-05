@@ -52,21 +52,13 @@ async def timezone_autocomplete(
 ) -> list[app_commands.Choice[str]]:
     current_lower = current.lower()
     if not current_lower:
-        return [
-            app_commands.Choice(name=tz, value=tz)
-            for tz in COMMON_TIMEZONES[:25]
-        ]
+        return [app_commands.Choice(name=tz, value=tz) for tz in COMMON_TIMEZONES[:25]]
 
-    matches = [
-        tz for tz in COMMON_TIMEZONES
-        if current_lower in tz.lower()
-    ]
+    matches = [tz for tz in COMMON_TIMEZONES if current_lower in tz.lower()]
     if len(matches) < 25:
         matches.extend(
-            tz for tz in _get_sorted_timezones()
+            tz
+            for tz in _get_sorted_timezones()
             if current_lower in tz.lower() and tz not in matches
         )
-    return [
-        app_commands.Choice(name=tz, value=tz)
-        for tz in matches[:25]
-    ]
+    return [app_commands.Choice(name=tz, value=tz) for tz in matches[:25]]

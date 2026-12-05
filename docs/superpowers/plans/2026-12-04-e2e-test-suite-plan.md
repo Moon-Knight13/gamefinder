@@ -56,12 +56,14 @@
 import pytest
 from tests.mock_discord import MockResponse, MockFollowup, MockMessage, MockChannel
 
+
 async def test_response_captures_send_message():
     r = MockResponse()
     await r.send_message("hello", ephemeral=True)
     assert r.last_send["content"] == "hello"
     assert r.last_send["ephemeral"] is True
     assert r.is_done()
+
 
 async def test_response_defer_then_followup():
     r = MockResponse()
@@ -72,16 +74,19 @@ async def test_response_defer_then_followup():
     await f.send("result", ephemeral=True)
     assert f.sends[0]["content"] == "result"
 
+
 async def test_followup_send_wait_returns_message():
     f = MockFollowup()
     msg = await f.send("x", wait=True)
     assert isinstance(msg, MockMessage)
     assert msg.id > 0
 
+
 async def test_response_edit_message():
     r = MockResponse()
     await r.edit_message(content="updated")
     assert r.last_edit["content"] == "updated"
+
 
 async def test_channel_send_returns_message():
     ch = MockChannel(123, "test")
@@ -155,9 +160,11 @@ git commit -m "test: add mock Discord objects for E2E cog testing"
 import pytest
 from tests.cog_harness import CogHarness
 
+
 @pytest.fixture
 async def harness(db):
     return await CogHarness.create(db)
+
 
 async def test_harness_has_all_cogs(harness):
     assert harness.admin is not None
@@ -168,6 +175,7 @@ async def test_harness_has_all_cogs(harness):
     assert harness.calendar is not None
     assert harness.settings is not None
     assert harness.availability is not None
+
 
 async def test_harness_setup_command(harness):
     guild_id = 100
@@ -199,6 +207,7 @@ Key design:
 @pytest.fixture
 async def harness(db):
     from tests.cog_harness import CogHarness
+
     return await CogHarness.create(db)
 ```
 
@@ -239,26 +248,31 @@ from tests.mock_discord import MockChoice
 GUILD = 500
 USER = 600
 
+
 @pytest.fixture
 async def ready(harness):
     await harness.setup_guild(GUILD, timezone="America/New_York")
     await harness.setup_user(USER)
     return harness
 
+
 async def test_setup_configures_timezone(harness):
     inter = harness.interaction(GUILD, USER)
     await harness.admin.setup.callback(harness.admin, inter, timezone="Europe/London")
     assert "Europe/London" in inter.response.last_send["content"]
+
 
 async def test_setup_rejects_bad_timezone(harness):
     inter = harness.interaction(GUILD, USER)
     await harness.admin.setup.callback(harness.admin, inter, timezone="Fake/Zone")
     assert "Unknown timezone" in inter.response.last_send["content"]
 
+
 async def test_setup_rejects_bad_forecast(harness):
     inter = harness.interaction(GUILD, USER)
     await harness.admin.setup.callback(harness.admin, inter, forecast_weeks=99)
     assert "1-12" in inter.response.last_send["content"]
+
 
 async def test_config_show(ready):
     inter = ready.interaction(GUILD, USER)
@@ -267,6 +281,7 @@ async def test_config_show(ready):
     assert "Feature Toggles" in content
     assert "America/New_York" in content
 
+
 async def test_config_feature_toggle(ready):
     inter = ready.interaction(GUILD, USER)
     await config_feature.callback(
@@ -274,34 +289,50 @@ async def test_config_feature_toggle(ready):
     )
     assert "enabled" in inter.response.last_send["content"]
 
+
 async def test_prefs_show(ready):
     inter = ready.interaction(GUILD, USER)
     await prefs_show.callback(inter)
     assert "DM Preferences" in inter.response.last_send["content"]
 
+
 async def test_prefs_set_valid(ready):
     inter = ready.interaction(GUILD, USER)
-    await prefs_set.callback(inter, key=MockChoice("default_player_cap", "default_player_cap"), value="6")
+    await prefs_set.callback(
+        inter, key=MockChoice("default_player_cap", "default_player_cap"), value="6"
+    )
     assert "Set **default_player_cap** to `6`" in inter.response.last_send["content"]
+
 
 async def test_prefs_set_invalid_number(ready):
     inter = ready.interaction(GUILD, USER)
-    await prefs_set.callback(inter, key=MockChoice("default_player_cap", "default_player_cap"), value="abc")
+    await prefs_set.callback(
+        inter, key=MockChoice("default_player_cap", "default_player_cap"), value="abc"
+    )
     assert "must be a number" in inter.response.last_send["content"]
+
 
 async def test_prefs_set_out_of_range(ready):
     inter = ready.interaction(GUILD, USER)
-    await prefs_set.callback(inter, key=MockChoice("default_player_cap", "default_player_cap"), value="99")
+    await prefs_set.callback(
+        inter, key=MockChoice("default_player_cap", "default_player_cap"), value="99"
+    )
     assert "1-20" in inter.response.last_send["content"]
+
 
 async def test_prefs_set_cadence_valid(ready):
     inter = ready.interaction(GUILD, USER)
-    await prefs_set.callback(inter, key=MockChoice("default_cadence", "default_cadence"), value="biweekly")
+    await prefs_set.callback(
+        inter, key=MockChoice("default_cadence", "default_cadence"), value="biweekly"
+    )
     assert "biweekly" in inter.response.last_send["content"]
+
 
 async def test_prefs_set_cadence_invalid(ready):
     inter = ready.interaction(GUILD, USER)
-    await prefs_set.callback(inter, key=MockChoice("default_cadence", "default_cadence"), value="monthly")
+    await prefs_set.callback(
+        inter, key=MockChoice("default_cadence", "default_cadence"), value="monthly"
+    )
     assert "weekly" in inter.response.last_send["content"]
 ```
 
@@ -315,12 +346,14 @@ async def test_stats_returns_embed(ready):
     assert embed is not None
     assert "Server Stats" in embed.title
 
+
 async def test_nudge_posts_publicly(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.admin.nudge.callback(ready.admin, inter)
     content = inter.response.last_send["content"]
     assert "/available" in content
     assert inter.response.last_send.get("ephemeral") is not True
+
 
 async def test_data_delete_shows_confirmation(ready):
     inter = ready.interaction(GUILD, USER)
@@ -381,11 +414,13 @@ from tests.mock_discord import MockChoice
 GUILD = 500
 ADMIN = 600
 
+
 @pytest.fixture
 async def ready(harness):
     await harness.setup_guild(GUILD)
     await harness.setup_user(ADMIN)
     return harness
+
 
 async def test_tags_seed_returns_picker_view(ready):
     inter = ready.interaction(GUILD, ADMIN)
@@ -393,10 +428,12 @@ async def test_tags_seed_returns_picker_view(ready):
     assert inter.response.last_send.get("view") is not None
     assert inter.response.last_send.get("ephemeral") is True
 
+
 async def test_tags_list_empty(ready):
     inter = ready.interaction(GUILD, ADMIN)
     await tags_list.callback(inter)
     assert "No tags" in inter.response.last_send["content"]
+
 
 async def test_tags_add_input_guard_resolves(ready):
     # Seed a tag first
@@ -407,6 +444,7 @@ async def test_tags_add_input_guard_resolves(ready):
     # Should match to "D&D 5e" and say it already exists
     assert "D&D 5e" in content
 
+
 async def test_tags_add_novel_tag(ready):
     inter = ready.interaction(GUILD, ADMIN)
     await tags_add.callback(inter, category=MockChoice("System", "system"), name="My Custom System")
@@ -414,10 +452,12 @@ async def test_tags_add_novel_tag(ready):
     tags = await queries.get_tags(ready.db, GUILD, "system")
     assert any(t["name"] == "My Custom System" for t in tags)
 
+
 async def test_tags_add_empty_name_rejected(ready):
     inter = ready.interaction(GUILD, ADMIN)
     await tags_add.callback(inter, category=MockChoice("System", "system"), name="")
     assert "empty" in inter.response.last_send["content"].lower()
+
 
 async def test_tags_remove_cascades(ready):
     tid = await queries.create_tag(ready.db, GUILD, "system", "Test System", ADMIN)
@@ -430,10 +470,12 @@ async def test_tags_remove_cascades(ready):
     ptags = await queries.get_player_tags(ready.db, GUILD, ADMIN)
     assert len(ptags) == 0
 
+
 async def test_tags_remove_not_found(ready):
     inter = ready.interaction(GUILD, ADMIN)
     await tags_remove.callback(inter, tag_id=99999)
     assert "not found" in inter.response.last_send["content"].lower()
+
 
 async def test_tags_rename_with_guard(ready):
     tid = await queries.create_tag(ready.db, GUILD, "system", "DnD", ADMIN)
@@ -444,11 +486,13 @@ async def test_tags_rename_with_guard(ready):
     tags = await queries.get_tags(ready.db, GUILD, "system")
     assert tags[0]["name"] == "D&D 5e"
 
+
 async def test_tags_rename_empty_rejected(ready):
     tid = await queries.create_tag(ready.db, GUILD, "system", "Test", ADMIN)
     inter = ready.interaction(GUILD, ADMIN)
     await tags_rename.callback(inter, tag_id=tid, name="  ")
     assert "empty" in inter.response.last_send["content"].lower()
+
 
 async def test_tags_list_grouped(ready):
     await queries.create_tag(ready.db, GUILD, "system", "D&D 5e", ADMIN)
@@ -460,6 +504,7 @@ async def test_tags_list_grouped(ready):
     assert "D&D 5e" in content
     assert "Heroic" in content
     assert "High Fantasy" in content
+
 
 async def test_tags_guild_isolation(ready):
     other_guild = 999
@@ -511,6 +556,7 @@ from bot.cogs.availability import CalendarGrid, PreferencePickerView
 GUILD = 500
 USER = 600
 
+
 @pytest.fixture
 async def ready(harness):
     await harness.setup_guild(GUILD)
@@ -519,12 +565,14 @@ async def ready(harness):
     await harness.enable_feature(GUILD, "game_preferences")
     return harness
 
+
 async def test_available_first_time_shows_prefs(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.availability.available.callback(ready.availability, inter)
     view = inter.response.last_send.get("view")
     assert view is not None
     assert isinstance(view, PreferencePickerView)
+
 
 async def test_available_returning_shows_calendar(ready):
     await queries.set_dm_pref(ready.db, GUILD, USER, "prefs_prompted", "1")
@@ -533,12 +581,16 @@ async def test_available_returning_shows_calendar(ready):
     view = inter.response.last_send.get("view")
     assert isinstance(view, CalendarGrid)
 
+
 async def test_available_quick_sets_recurring(ready):
     from tests.mock_discord import MockChoice
+
     inter = ready.interaction(GUILD, USER)
     day = MockChoice("Monday", "0")
     block = MockChoice("PM (Evening)", "evening")
-    await ready.availability.available_quick.callback(ready.availability, inter, day=day, block=block, weeks=2)
+    await ready.availability.available_quick.callback(
+        ready.availability, inter, day=day, block=block, weeks=2
+    )
     content = inter.followup.sends[0]["content"]
     assert "Monday" in content
     today = datetime.date.today()
@@ -548,11 +600,13 @@ async def test_available_quick_sets_recurring(ready):
     )
     assert len(rows) >= 1
 
+
 async def test_available_clear_shows_confirmation(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.availability.available_clear.callback(ready.availability, inter)
     assert "cannot be undone" in inter.response.last_send["content"].lower()
     assert inter.response.last_send.get("view") is not None
+
 
 async def test_available_feature_gate(harness):
     guild = 501
@@ -614,21 +668,25 @@ SUMMARY:Meeting
 END:VEVENT
 END:VCALENDAR"""
 
+
 @pytest.fixture
 async def ready(harness):
     await harness.setup_guild(GUILD, timezone="UTC")
     await harness.setup_user(USER)
     return harness
 
+
 async def test_calendar_url_rejects_http(ready):
     inter = ready.interaction(GUILD, USER)
     await calendar_sync_url.callback(inter, url="http://evil.com/cal.ics")
     assert "https://" in inter.response.last_send["content"]
 
+
 async def test_calendar_url_rejects_non_url(ready):
     inter = ready.interaction(GUILD, USER)
     await calendar_sync_url.callback(inter, url="not-a-url")
     assert "https://" in inter.response.last_send["content"]
+
 
 @patch("bot.cogs.calendar.fetch_ics", new_callable=AsyncMock, return_value=ICS_SAMPLE)
 async def test_calendar_url_success(mock_fetch, ready):
@@ -641,10 +699,12 @@ async def test_calendar_url_success(mock_fetch, ready):
     assert sub is not None
     assert sub["enabled"] == 1
 
+
 async def test_calendar_stop_no_subscription(ready):
     inter = ready.interaction(GUILD, USER)
     await calendar_sync_stop.callback(inter)
     assert "No active" in inter.response.last_send["content"]
+
 
 @patch("bot.cogs.calendar.fetch_ics", new_callable=AsyncMock, return_value=ICS_SAMPLE)
 async def test_calendar_stop_active(mock_fetch, ready):
@@ -658,10 +718,12 @@ async def test_calendar_stop_active(mock_fetch, ready):
     sub = await queries.get_subscription(ready.db, GUILD, USER)
     assert sub["enabled"] == 0
 
+
 async def test_calendar_status_no_sub(ready):
     inter = ready.interaction(GUILD, USER)
     await calendar_sync_status.callback(inter)
     assert "No calendar subscription" in inter.response.last_send["content"]
+
 
 @patch("bot.cogs.calendar.fetch_ics", new_callable=AsyncMock, return_value=ICS_SAMPLE)
 async def test_calendar_status_active(mock_fetch, ready):
@@ -711,12 +773,14 @@ from tests.mock_discord import MockChoice
 GUILD = 500
 USER = 600
 
+
 @pytest.fixture
 async def ready(harness):
     await harness.setup_guild(GUILD)
     await harness.setup_user(USER)
     await harness.enable_feature(GUILD, "availability")
     return harness
+
 
 async def test_windows_returns_view(ready):
     f = Factory(ready.db, GUILD)
@@ -729,6 +793,7 @@ async def test_windows_returns_view(ready):
     assert len(inter.followup.sends) == 1
     assert inter.followup.sends[0].get("view") is not None
 
+
 async def test_whofree_with_data(ready):
     tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
     await queries.upsert_availability(ready.db, GUILD, USER, tomorrow, "evening")
@@ -739,12 +804,14 @@ async def test_whofree_with_data(ready):
     content = inter.response.last_send["content"]
     assert "1 available" in content
 
+
 async def test_whofree_empty(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.windows.whofree.callback(
         ready.windows, inter, day="2026-12-20", block=MockChoice("Morning", "morning")
     )
     assert "Nobody" in inter.response.last_send["content"]
+
 
 async def test_windows_feature_gate(harness):
     guild = 502
@@ -792,6 +859,7 @@ GUILD = 500
 USER = 600
 OTHER = 601
 
+
 @pytest.fixture
 async def ready(harness):
     await harness.setup_guild(GUILD)
@@ -800,13 +868,17 @@ async def ready(harness):
     await harness.enable_feature(GUILD, "games")
     return harness
 
+
 async def test_game_create_basic(ready):
     date = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
     inter = ready.interaction(GUILD, USER)
     await ready.games.game_create.callback(
-        ready.games, inter,
-        title="Test Game", description="Fun times",
-        date=date, block=MockChoice("Evening", "evening"),
+        ready.games,
+        inter,
+        title="Test Game",
+        description="Fun times",
+        date=date,
+        block=MockChoice("Evening", "evening"),
         player_cap=5,
     )
     assert inter.response.deferred is True
@@ -814,53 +886,70 @@ async def test_game_create_basic(ready):
     assert len(games) == 1
     assert games[0]["title"] == "Test Game"
 
+
 async def test_game_create_invalid_date(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.games.game_create.callback(
-        ready.games, inter,
-        title="Bad", description="X",
-        date="not-a-date", block=MockChoice("Evening", "evening"),
+        ready.games,
+        inter,
+        title="Bad",
+        description="X",
+        date="not-a-date",
+        block=MockChoice("Evening", "evening"),
     )
     assert "YYYY-MM-DD" in inter.response.last_send["content"]
+
 
 async def test_game_create_with_tag_guard(ready):
     await queries.create_tag(ready.db, GUILD, "system", "D&D 5e", USER)
     date = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
     inter = ready.interaction(GUILD, USER)
     await ready.games.game_create.callback(
-        ready.games, inter,
-        title="DnD Night", description="Roll dice",
-        date=date, block=MockChoice("Evening", "evening"),
+        ready.games,
+        inter,
+        title="DnD Night",
+        description="Roll dice",
+        date=date,
+        block=MockChoice("Evening", "evening"),
         system="dnd",
     )
     game_tags = await queries.get_game_tags(ready.db, 1, GUILD)
     tag_names = [t["name"] for t in game_tags]
     assert "D&D 5e" in tag_names
 
+
 async def test_games_list_empty(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.games.games_list.callback(ready.games, inter)
     assert "No open games" in inter.response.last_send["content"]
 
+
 async def test_games_list_with_games(ready):
     date = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
     inter1 = ready.interaction(GUILD, USER)
     await ready.games.game_create.callback(
-        ready.games, inter1,
-        title="Listed Game", description="X",
-        date=date, block=MockChoice("Evening", "evening"),
+        ready.games,
+        inter1,
+        title="Listed Game",
+        description="X",
+        date=date,
+        block=MockChoice("Evening", "evening"),
     )
     inter2 = ready.interaction(GUILD, USER)
     await ready.games.games_list.callback(ready.games, inter2)
     assert "Listed Game" in inter2.response.last_send["content"]
 
+
 async def test_game_cancel_by_creator(ready):
     date = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
     inter1 = ready.interaction(GUILD, USER)
     await ready.games.game_create.callback(
-        ready.games, inter1,
-        title="To Cancel", description="X",
-        date=date, block=MockChoice("Evening", "evening"),
+        ready.games,
+        inter1,
+        title="To Cancel",
+        description="X",
+        date=date,
+        block=MockChoice("Evening", "evening"),
     )
     games = await queries.list_games(ready.db, GUILD)
     gid = games[0]["id"]
@@ -870,13 +959,17 @@ async def test_game_cancel_by_creator(ready):
     game = await queries.get_game(ready.db, gid, GUILD)
     assert game["status"] == "cancelled"
 
+
 async def test_game_cancel_by_non_creator(ready):
     date = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
     inter1 = ready.interaction(GUILD, USER)
     await ready.games.game_create.callback(
-        ready.games, inter1,
-        title="Not Yours", description="X",
-        date=date, block=MockChoice("Evening", "evening"),
+        ready.games,
+        inter1,
+        title="Not Yours",
+        description="X",
+        date=date,
+        block=MockChoice("Evening", "evening"),
     )
     games = await queries.list_games(ready.db, GUILD)
     gid = games[0]["id"]
@@ -884,10 +977,12 @@ async def test_game_cancel_by_non_creator(ready):
     await ready.games.game_cancel.callback(ready.games, inter2, game_id=gid)
     assert "Only the creator" in inter2.response.last_send["content"]
 
+
 async def test_game_cancel_not_found(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.games.game_cancel.callback(ready.games, inter, game_id=99999)
     assert "not found" in inter.response.last_send["content"].lower()
+
 
 async def test_games_feature_gate(harness):
     guild = 503
@@ -933,6 +1028,7 @@ from tests.mock_discord import MockChoice
 GUILD = 500
 USER = 600
 
+
 @pytest.fixture
 async def ready(harness):
     await harness.setup_guild(GUILD)
@@ -940,15 +1036,20 @@ async def ready(harness):
     await harness.enable_feature(GUILD, "campaigns")
     return harness
 
+
 async def _create_campaign(harness, guild=GUILD, user=USER):
     inter = harness.interaction(guild, user)
     await harness.campaigns.campaign_create.callback(
-        harness.campaigns, inter,
-        title="Strahd", description="Gothic horror",
-        day=MockChoice("Friday", 4), block=MockChoice("Evening", "evening"),
+        harness.campaigns,
+        inter,
+        title="Strahd",
+        description="Gothic horror",
+        day=MockChoice("Friday", 4),
+        block=MockChoice("Evening", "evening"),
         sessions=8,
     )
     return inter
+
 
 async def test_campaign_create(ready):
     inter = await _create_campaign(ready)
@@ -957,25 +1058,36 @@ async def test_campaign_create(ready):
     assert len(campaigns) == 1
     assert campaigns[0]["title"] == "Strahd"
 
+
 async def test_campaign_create_bad_sessions(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.campaigns.campaign_create.callback(
-        ready.campaigns, inter,
-        title="Bad", description="X",
-        day=MockChoice("Friday", 4), block=MockChoice("Evening", "evening"),
+        ready.campaigns,
+        inter,
+        title="Bad",
+        description="X",
+        day=MockChoice("Friday", 4),
+        block=MockChoice("Evening", "evening"),
         sessions=99,
     )
     assert "1-" in inter.response.last_send["content"]
 
+
 async def test_campaign_create_bad_player_range(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.campaigns.campaign_create.callback(
-        ready.campaigns, inter,
-        title="Bad", description="X",
-        day=MockChoice("Friday", 4), block=MockChoice("Evening", "evening"),
-        sessions=8, player_min=10, player_max=5,
+        ready.campaigns,
+        inter,
+        title="Bad",
+        description="X",
+        day=MockChoice("Friday", 4),
+        block=MockChoice("Evening", "evening"),
+        sessions=8,
+        player_min=10,
+        player_max=5,
     )
     assert "Invalid" in inter.response.last_send["content"]
+
 
 async def test_campaigns_list(ready):
     await _create_campaign(ready)
@@ -983,10 +1095,12 @@ async def test_campaigns_list(ready):
     await ready.campaigns.campaigns_list.callback(ready.campaigns, inter)
     assert "Strahd" in inter.response.last_send["content"]
 
+
 async def test_campaigns_list_empty(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.campaigns.campaigns_list.callback(ready.campaigns, inter)
     assert "No active" in inter.response.last_send["content"]
+
 
 async def test_campaign_status(ready):
     await _create_campaign(ready)
@@ -995,12 +1109,16 @@ async def test_campaign_status(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.campaigns.campaign_status.callback(ready.campaigns, inter, campaign_id=cid)
     # Returns embed
-    assert inter.response.last_send.get("embed") is not None or "Strahd" in str(inter.response.last_send)
+    assert inter.response.last_send.get("embed") is not None or "Strahd" in str(
+        inter.response.last_send
+    )
+
 
 async def test_campaign_status_not_found(ready):
     inter = ready.interaction(GUILD, USER)
     await ready.campaigns.campaign_status.callback(ready.campaigns, inter, campaign_id=99999)
     assert "not found" in inter.response.last_send["content"].lower()
+
 
 async def test_campaign_pause(ready):
     await _create_campaign(ready)
@@ -1010,6 +1128,7 @@ async def test_campaign_pause(ready):
     await ready.campaigns.campaign_pause.callback(ready.campaigns, inter, campaign_id=cid)
     content = inter.response.last_send["content"]
     assert "pause" in content.lower() or "resume" in content.lower()
+
 
 async def test_campaigns_feature_gate(harness):
     guild = 504
@@ -1059,6 +1178,7 @@ GUILD_A = 500
 GUILD_B = 501
 USER = 600
 
+
 @pytest.fixture
 async def isolated(harness):
     await harness.setup_guild(GUILD_A)
@@ -1071,6 +1191,7 @@ async def isolated(harness):
     await harness.enable_feature(GUILD_B, "games")
     return harness
 
+
 async def test_tags_isolated(isolated):
     await queries.create_tag(isolated.db, GUILD_A, "system", "D&D 5e", USER)
     inter_a = isolated.interaction(GUILD_A, USER)
@@ -1080,26 +1201,35 @@ async def test_tags_isolated(isolated):
     await tags_list.callback(inter_b)
     assert "No tags" in inter_b.response.last_send["content"]
 
+
 async def test_availability_isolated(isolated):
     tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
     await queries.upsert_availability(isolated.db, GUILD_A, USER, tomorrow, "evening")
     inter = isolated.interaction(GUILD_B, USER)
     await isolated.windows.whofree.callback(
-        isolated.windows, inter, day=tomorrow, block=MockChoice("Evening", "evening"),
+        isolated.windows,
+        inter,
+        day=tomorrow,
+        block=MockChoice("Evening", "evening"),
     )
     assert "Nobody" in inter.response.last_send["content"]
+
 
 async def test_games_isolated(isolated):
     date = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
     inter1 = isolated.interaction(GUILD_A, USER)
     await isolated.games.game_create.callback(
-        isolated.games, inter1,
-        title="Guild A Game", description="X",
-        date=date, block=MockChoice("Evening", "evening"),
+        isolated.games,
+        inter1,
+        title="Guild A Game",
+        description="X",
+        date=date,
+        block=MockChoice("Evening", "evening"),
     )
     inter2 = isolated.interaction(GUILD_B, USER)
     await isolated.games.games_list.callback(isolated.games, inter2)
     assert "No open games" in inter2.response.last_send["content"]
+
 
 async def test_calendar_sub_isolated(isolated):
     await queries.upsert_subscription(isolated.db, GUILD_A, USER, "https://example.com/cal.ics")

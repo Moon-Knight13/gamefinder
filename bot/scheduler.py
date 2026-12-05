@@ -220,9 +220,7 @@ async def _sync_calendars(bot: GameFinder) -> None:
 
     for sub in subs:
         try:
-            config = await queries.get_guild_config(
-                bot.db, sub["guild_id"]
-            )
+            config = await queries.get_guild_config(bot.db, sub["guild_id"])
             if not config:
                 continue
 
@@ -242,12 +240,14 @@ async def _sync_calendars(bot: GameFinder) -> None:
 
             now = datetime.datetime.now(datetime.UTC).isoformat()
             await queries.update_subscription_status(
-                bot.db, sub["guild_id"], sub["user_id"],
-                now, None,
+                bot.db,
+                sub["guild_id"],
+                sub["user_id"],
+                now,
+                None,
             )
             log.info(
-                "Synced calendar for user %d in guild %d: "
-                "%d free, %d busy",
+                "Synced calendar for user %d in guild %d: %d free, %d busy",
                 sub["user_id"],
                 sub["guild_id"],
                 result.blocks_synced,
@@ -255,15 +255,20 @@ async def _sync_calendars(bot: GameFinder) -> None:
             )
         except CalendarFetchError as e:
             await queries.update_subscription_status(
-                bot.db, sub["guild_id"], sub["user_id"],
-                sub.get("last_sync"), str(e),
+                bot.db,
+                sub["guild_id"],
+                sub["user_id"],
+                sub.get("last_sync"),
+                str(e),
             )
             log.warning(
                 "Calendar fetch failed for user %d: %s",
-                sub["user_id"], e,
+                sub["user_id"],
+                e,
             )
         except Exception:
             log.exception(
                 "Calendar sync failed for user %d in guild %d",
-                sub["user_id"], sub["guild_id"],
+                sub["user_id"],
+                sub["guild_id"],
             )

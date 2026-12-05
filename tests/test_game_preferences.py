@@ -151,9 +151,7 @@ async def test_get_window_tag_breakdown(seeded_db):
     await queries.set_player_tags(seeded_db, GUILD, USER_B, [])
     await queries.upsert_availability(seeded_db, GUILD, USER_A, "2026-12-13", "evening")
     await queries.upsert_availability(seeded_db, GUILD, USER_B, "2026-12-13", "evening")
-    breakdown = await queries.get_window_tag_breakdown(
-        seeded_db, GUILD, "2026-12-13", "2026-12-13"
-    )
+    breakdown = await queries.get_window_tag_breakdown(seeded_db, GUILD, "2026-12-13", "2026-12-13")
     tagged = [r for r in breakdown if r["tag_name"] is not None]
     no_pref = [r for r in breakdown if r["tag_name"] is None]
     assert len(tagged) == 2

@@ -10,10 +10,30 @@ log = logging.getLogger(__name__)
 MATCH_THRESHOLD = 80
 SUGGEST_THRESHOLD = 65
 MIN_INPUT_LENGTH = 3
-STOPWORDS = frozenset({
-    "the", "a", "an", "of", "and", "in", "on", "or", "for", "to",
-    "is", "it", "my", "game", "rpg", "play", "this", "that", "with", "from",
-})
+STOPWORDS = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "of",
+        "and",
+        "in",
+        "on",
+        "or",
+        "for",
+        "to",
+        "is",
+        "it",
+        "my",
+        "game",
+        "rpg",
+        "play",
+        "this",
+        "that",
+        "with",
+        "from",
+    }
+)
 
 _EMPTY_CATALOG: dict = {"system": [], "tone": [], "setting": [], "_meta": {"defaults": {}}}
 
@@ -52,11 +72,7 @@ def build_alias_index(catalog: dict, category: str | None = None) -> dict[str, s
 
 
 def get_catalog_names(catalog: dict, category: str) -> list[str]:
-    return [
-        e["name"]
-        for e in catalog.get(category, [])
-        if isinstance(e, dict) and "name" in e
-    ]
+    return [e["name"] for e in catalog.get(category, []) if isinstance(e, dict) and "name" in e]
 
 
 def get_default_names(catalog: dict, category: str) -> list[str]:

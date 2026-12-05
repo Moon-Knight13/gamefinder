@@ -667,11 +667,7 @@ class CampaignPostModal(discord.ui.Modal):
             s for s in consistent if s["weekday"] == self.weekday and s["block"] == self.block
         ]
         if matching and matching[0]["players"]:
-            mentions = [
-                f"<@{uid}>"
-                for uid in matching[0]["players"]
-                if uid != interaction.user.id
-            ]
+            mentions = [f"<@{uid}>" for uid in matching[0]["players"] if uid != interaction.user.id]
             if mentions:
                 await post_channel.send(
                     f"\U0001f3af **{self.campaign_title.value}** "

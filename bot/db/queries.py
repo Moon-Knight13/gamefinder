@@ -244,9 +244,7 @@ async def update_game(db: Database, game_id: int, guild_id: int, **kwargs: objec
 # --- RSVPs ---
 
 
-async def upsert_rsvp(
-    db: Database, guild_id: int, game_id: int, user_id: int, status: str
-) -> None:
+async def upsert_rsvp(db: Database, guild_id: int, game_id: int, user_id: int, status: str) -> None:
     game = await db.fetch_one(
         "SELECT id FROM games WHERE id = ? AND guild_id = ?", (game_id, guild_id)
     )
@@ -486,8 +484,7 @@ async def add_to_roster(db: Database, guild_id: int, campaign_id: int, user_id: 
         return False
     await ensure_user(db, user_id)
     roster = await db.fetch_one(
-        "SELECT COUNT(*) as count FROM campaign_roster"
-        " WHERE campaign_id = ? AND status = 'active'",
+        "SELECT COUNT(*) as count FROM campaign_roster WHERE campaign_id = ? AND status = 'active'",
         (campaign_id,),
     )
     if roster and roster["count"] >= row["player_max"]:
@@ -499,9 +496,7 @@ async def add_to_roster(db: Database, guild_id: int, campaign_id: int, user_id: 
     return True
 
 
-async def remove_from_roster(
-    db: Database, guild_id: int, campaign_id: int, user_id: int
-) -> None:
+async def remove_from_roster(db: Database, guild_id: int, campaign_id: int, user_id: int) -> None:
     await db.execute(
         "UPDATE campaign_roster SET status = 'left'"
         " WHERE campaign_id = ? AND user_id = ?"
@@ -524,25 +519,29 @@ async def get_roster(db: Database, guild_id: int, campaign_id: int) -> list[dict
 # --- Admin / data management ---
 
 
-VALID_FEATURES = frozenset({
-    "availability",
-    "games",
-    "campaigns",
-    "widget",
-    "reminders",
-    "game_day_pings",
-    "auto_events",
-    "player_pings",
-    "game_preferences",
-})
+VALID_FEATURES = frozenset(
+    {
+        "availability",
+        "games",
+        "campaigns",
+        "widget",
+        "reminders",
+        "game_day_pings",
+        "auto_events",
+        "player_pings",
+        "game_preferences",
+    }
+)
 
-VALID_DM_PREF_KEYS = frozenset({
-    "default_player_cap",
-    "default_session_count",
-    "default_player_min",
-    "default_player_max",
-    "default_cadence",
-})
+VALID_DM_PREF_KEYS = frozenset(
+    {
+        "default_player_cap",
+        "default_session_count",
+        "default_player_min",
+        "default_player_max",
+        "default_cadence",
+    }
+)
 
 DM_PREF_DEFAULTS: dict[str, str] = {
     "default_player_cap": "5",
@@ -592,9 +591,7 @@ async def get_all_features(db: Database, guild_id: int) -> dict[str, bool]:
 # --- DM preferences ---
 
 
-async def get_dm_pref(
-    db: Database, guild_id: int, user_id: int, key: str
-) -> str | None:
+async def get_dm_pref(db: Database, guild_id: int, user_id: int, key: str) -> str | None:
     row = await db.fetch_one(
         "SELECT value FROM dm_preferences WHERE guild_id = ? AND user_id = ? AND key = ?",
         (guild_id, user_id, key),
@@ -604,9 +601,7 @@ async def get_dm_pref(
     return row["value"]
 
 
-async def set_dm_pref(
-    db: Database, guild_id: int, user_id: int, key: str, value: str
-) -> None:
+async def set_dm_pref(db: Database, guild_id: int, user_id: int, key: str, value: str) -> None:
     await ensure_guild(db, guild_id)
     await ensure_user(db, user_id)
     await db.execute(
@@ -619,9 +614,7 @@ async def set_dm_pref(
     )
 
 
-async def get_all_dm_prefs(
-    db: Database, guild_id: int, user_id: int
-) -> dict[str, str]:
+async def get_all_dm_prefs(db: Database, guild_id: int, user_id: int) -> dict[str, str]:
     rows = await db.fetch_all(
         "SELECT key, value FROM dm_preferences WHERE guild_id = ? AND user_id = ?",
         (guild_id, user_id),
@@ -697,9 +690,7 @@ async def delete_tag(db: Database, guild_id: int, tag_id: int) -> None:
     )
     await db.execute("DELETE FROM game_tag_links WHERE tag_id = ?", (tag_id,))
     await db.execute("DELETE FROM campaign_tag_links WHERE tag_id = ?", (tag_id,))
-    await db.execute(
-        "DELETE FROM game_tags WHERE id = ? AND guild_id = ?", (tag_id, guild_id)
-    )
+    await db.execute("DELETE FROM game_tags WHERE id = ? AND guild_id = ?", (tag_id, guild_id))
 
 
 async def rename_tag(db: Database, guild_id: int, tag_id: int, new_name: str) -> None:
@@ -712,9 +703,7 @@ async def rename_tag(db: Database, guild_id: int, tag_id: int, new_name: str) ->
     )
 
 
-async def set_player_tags(
-    db: Database, guild_id: int, user_id: int, tag_ids: list[int]
-) -> None:
+async def set_player_tags(db: Database, guild_id: int, user_id: int, tag_ids: list[int]) -> None:
     await ensure_guild(db, guild_id)
     await ensure_user(db, user_id)
     await db.execute(
@@ -738,8 +727,7 @@ async def set_player_tags(
             inserts.append((guild_id, user_id, tid))
     if inserts:
         await db.execute_many(
-            "INSERT OR IGNORE INTO player_tags (guild_id, user_id, tag_id)"
-            " VALUES (?, ?, ?)",
+            "INSERT OR IGNORE INTO player_tags (guild_id, user_id, tag_id) VALUES (?, ?, ?)",
             inserts,
         )
 
@@ -782,9 +770,7 @@ async def get_window_tag_breakdown(
     return [dict(r) for r in rows]
 
 
-async def get_slot_tag_breakdown(
-    db: Database, guild_id: int, date: str, block: str
-) -> list[dict]:
+async def get_slot_tag_breakdown(db: Database, guild_id: int, date: str, block: str) -> list[dict]:
     rows = await db.fetch_all(
         """
         SELECT a.user_id, gt.name AS tag_name, gt.category
@@ -814,9 +800,7 @@ async def get_game_tags(db: Database, game_id: int, guild_id: int = 0) -> list[d
     return [dict(r) for r in rows]
 
 
-async def set_game_tags(
-    db: Database, game_id: int, tag_ids: list[int], guild_id: int
-) -> None:
+async def set_game_tags(db: Database, game_id: int, tag_ids: list[int], guild_id: int) -> None:
     await db.execute("DELETE FROM game_tag_links WHERE game_id = ?", (game_id,))
     if not tag_ids:
         return
@@ -855,9 +839,7 @@ async def get_campaign_tags(db: Database, campaign_id: int) -> list[dict]:
 async def set_campaign_tags(
     db: Database, campaign_id: int, tag_ids: list[int], guild_id: int
 ) -> None:
-    await db.execute(
-        "DELETE FROM campaign_tag_links WHERE campaign_id = ?", (campaign_id,)
-    )
+    await db.execute("DELETE FROM campaign_tag_links WHERE campaign_id = ?", (campaign_id,))
     if not tag_ids:
         return
     query = "SELECT id, category FROM game_tags WHERE id IN ({}) AND guild_id = ?".format(
@@ -873,8 +855,7 @@ async def set_campaign_tags(
             inserts.append((campaign_id, r["id"]))
     if inserts:
         await db.execute_many(
-            "INSERT OR IGNORE INTO campaign_tag_links (campaign_id, tag_id)"
-            " VALUES (?, ?)",
+            "INSERT OR IGNORE INTO campaign_tag_links (campaign_id, tag_id) VALUES (?, ?)",
             inserts,
         )
 
@@ -902,9 +883,7 @@ async def delete_guild_data(db: Database, guild_id: int) -> None:
         await db.execute("DELETE FROM sessions WHERE campaign_id = ?", (row["id"],))
         await db.execute("DELETE FROM campaign_roster WHERE campaign_id = ?", (row["id"],))
 
-    game_tag_ids = await db.fetch_all(
-        "SELECT id FROM game_tags WHERE guild_id = ?", (guild_id,)
-    )
+    game_tag_ids = await db.fetch_all("SELECT id FROM game_tags WHERE guild_id = ?", (guild_id,))
     for row in game_tag_ids:
         await db.execute("DELETE FROM game_tag_links WHERE tag_id = ?", (row["id"],))
         await db.execute("DELETE FROM campaign_tag_links WHERE tag_id = ?", (row["id"],))
@@ -985,9 +964,7 @@ async def get_availability_source(
     return row["source"] if row else None
 
 
-async def upsert_subscription(
-    db: Database, guild_id: int, user_id: int, url: str
-) -> None:
+async def upsert_subscription(db: Database, guild_id: int, user_id: int, url: str) -> None:
     await ensure_guild(db, guild_id)
     await ensure_user(db, user_id)
     await db.execute(
@@ -1000,30 +977,22 @@ async def upsert_subscription(
     )
 
 
-async def get_subscription(
-    db: Database, guild_id: int, user_id: int
-) -> dict | None:
+async def get_subscription(db: Database, guild_id: int, user_id: int) -> dict | None:
     row = await db.fetch_one(
-        "SELECT * FROM calendar_subscriptions"
-        " WHERE guild_id = ? AND user_id = ?",
+        "SELECT * FROM calendar_subscriptions WHERE guild_id = ? AND user_id = ?",
         (guild_id, user_id),
     )
     return dict(row) if row else None
 
 
 async def get_all_enabled_subscriptions(db: Database) -> list[dict]:
-    rows = await db.fetch_all(
-        "SELECT * FROM calendar_subscriptions WHERE enabled = 1"
-    )
+    rows = await db.fetch_all("SELECT * FROM calendar_subscriptions WHERE enabled = 1")
     return [dict(r) for r in rows]
 
 
-async def disable_subscription(
-    db: Database, guild_id: int, user_id: int
-) -> None:
+async def disable_subscription(db: Database, guild_id: int, user_id: int) -> None:
     await db.execute(
-        "UPDATE calendar_subscriptions SET enabled = 0"
-        " WHERE guild_id = ? AND user_id = ?",
+        "UPDATE calendar_subscriptions SET enabled = 0 WHERE guild_id = ? AND user_id = ?",
         (guild_id, user_id),
     )
 

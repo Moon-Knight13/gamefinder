@@ -68,6 +68,7 @@ from bot.utils.tag_matching import (
 
 CATALOG_PATH = "data/ttrpg_catalog.json"
 
+
 def test_load_catalog_returns_three_categories():
     cat = load_catalog(CATALOG_PATH)
     assert "system" in cat
@@ -75,11 +76,13 @@ def test_load_catalog_returns_three_categories():
     assert "setting" in cat
     assert len(cat["system"]) > 100
 
+
 def test_load_catalog_missing_file_returns_empty():
     cat = load_catalog("/nonexistent/path.json")
     assert cat["system"] == []
     assert cat["tone"] == []
     assert cat["setting"] == []
+
 
 def test_build_alias_index_maps_dnd():
     cat = load_catalog(CATALOG_PATH)
@@ -89,17 +92,20 @@ def test_build_alias_index_maps_dnd():
     assert index["coc"] == "Call of Cthulhu"
     assert index["d&d 5e"] == "D&D 5e"
 
+
 def test_get_catalog_names():
     cat = load_catalog(CATALOG_PATH)
     names = get_catalog_names(cat, "system")
     assert "D&D 5e" in names
     assert "Pathfinder 2e" in names
 
+
 def test_get_default_names():
     cat = load_catalog(CATALOG_PATH)
     defaults = get_default_names(cat, "system")
     assert "D&D 5e" in defaults
     assert len(defaults) == 10
+
 
 def test_find_tag_match_exact_alias():
     cat = load_catalog(CATALOG_PATH)
@@ -109,6 +115,7 @@ def test_find_tag_match_exact_alias():
     assert name == "D&D 5e"
     assert score == 100
 
+
 def test_find_tag_match_typo():
     cat = load_catalog(CATALOG_PATH)
     index = build_alias_index(cat)
@@ -117,12 +124,14 @@ def test_find_tag_match_typo():
     assert name == "Pathfinder 2e"
     assert score >= SUGGEST_THRESHOLD
 
+
 def test_find_tag_match_case_insensitive():
     cat = load_catalog(CATALOG_PATH)
     index = build_alias_index(cat)
     names = get_catalog_names(cat, "tone")
     name, score = find_tag_match("GRIMDARK", [], names, index)
     assert name == "Grimdark"
+
 
 def test_find_tag_match_no_match_returns_none():
     cat = load_catalog(CATALOG_PATH)
@@ -132,12 +141,14 @@ def test_find_tag_match_no_match_returns_none():
     assert name is None
     assert score == 0
 
+
 def test_find_tag_match_stopword_rejected():
     cat = load_catalog(CATALOG_PATH)
     index = build_alias_index(cat)
     names = get_catalog_names(cat, "system")
     name, score = find_tag_match("the", [], names, index)
     assert name is None
+
 
 def test_find_tag_match_short_input_rejected():
     cat = load_catalog(CATALOG_PATH)
@@ -146,9 +157,11 @@ def test_find_tag_match_short_input_rejected():
     name, score = find_tag_match("AW", [], names, index)
     assert name is None
 
+
 def test_find_tag_match_empty_input():
     name, score = find_tag_match("", [], [], {})
     assert name is None
+
 
 def test_find_tag_match_existing_guild_tag_preferred():
     name, score = find_tag_match("My Custom System", ["My Custom System"], [], {})
@@ -204,15 +217,18 @@ from bot.db import queries
 GUILD = 100
 ADMIN = 200
 
+
 @pytest.fixture
 async def seeded_db(db):
     await queries.ensure_guild(db, GUILD)
     await queries.ensure_user(db, ADMIN)
     return db
 
+
 async def test_tags_seed_creates_defaults(seeded_db):
     """Simulates what /tags seed save does with defaults."""
     from bot.utils.tag_matching import load_catalog, get_default_names
+
     cat = load_catalog("data/ttrpg_catalog.json")
     for category in ["system", "tone", "setting"]:
         for name in get_default_names(cat, category):
@@ -222,9 +238,11 @@ async def test_tags_seed_creates_defaults(seeded_db):
     names = [t["name"] for t in systems]
     assert "D&D 5e" in names
 
+
 async def test_tags_seed_idempotent(seeded_db):
     """Running seed twice doesn't duplicate tags."""
     from bot.utils.tag_matching import load_catalog, get_default_names
+
     cat = load_catalog("data/ttrpg_catalog.json")
     for _ in range(2):
         for category in ["system", "tone", "setting"]:
@@ -233,9 +251,16 @@ async def test_tags_seed_idempotent(seeded_db):
     systems = await queries.get_tags(seeded_db, GUILD, "system")
     assert len(systems) == 10
 
+
 async def test_tags_add_with_guard(seeded_db):
     """Input guard normalizes 'dnd' to 'D&D 5e'."""
-    from bot.utils.tag_matching import load_catalog, build_alias_index, get_catalog_names, find_tag_match
+    from bot.utils.tag_matching import (
+        load_catalog,
+        build_alias_index,
+        get_catalog_names,
+        find_tag_match,
+    )
+
     cat = load_catalog("data/ttrpg_catalog.json")
     index = build_alias_index(cat)
     existing = [t["name"] for t in await queries.get_tags(seeded_db, GUILD, "system")]
@@ -247,6 +272,7 @@ async def test_tags_add_with_guard(seeded_db):
     tags = await queries.get_tags(seeded_db, GUILD, "system")
     assert any(t["name"] == "D&D 5e" for t in tags)
 
+
 async def test_tags_remove_cascades(seeded_db):
     tid = await queries.create_tag(seeded_db, GUILD, "system", "Test System", ADMIN)
     await queries.set_player_tags(seeded_db, GUILD, ADMIN, [tid])
@@ -256,9 +282,16 @@ async def test_tags_remove_cascades(seeded_db):
     player_tags = await queries.get_player_tags(seeded_db, GUILD, ADMIN)
     assert len(player_tags) == 0
 
+
 async def test_tags_rename_with_guard(seeded_db):
     tid = await queries.create_tag(seeded_db, GUILD, "system", "DnD", ADMIN)
-    from bot.utils.tag_matching import load_catalog, build_alias_index, get_catalog_names, find_tag_match
+    from bot.utils.tag_matching import (
+        load_catalog,
+        build_alias_index,
+        get_catalog_names,
+        find_tag_match,
+    )
+
     cat = load_catalog("data/ttrpg_catalog.json")
     index = build_alias_index(cat)
     catalog_names = get_catalog_names(cat, "system")
@@ -267,6 +300,7 @@ async def test_tags_rename_with_guard(seeded_db):
     await queries.rename_tag(seeded_db, GUILD, tid, match)
     tags = await queries.get_tags(seeded_db, GUILD, "system")
     assert tags[0]["name"] == "D&D 5e"
+
 
 async def test_guild_isolation(seeded_db):
     """Tags seeded in GUILD don't appear in other guild."""
@@ -278,6 +312,7 @@ async def test_guild_isolation(seeded_db):
     assert len(guild_tags) == 1
     assert len(other_tags) == 0
 
+
 async def test_concurrent_create_same_alias(seeded_db):
     """Two callers resolve 'dnd' to 'D&D 5e' and both create_tag. Second gets None (INSERT OR IGNORE) but can still look up the tag."""
     tid1 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", ADMIN)
@@ -288,9 +323,11 @@ async def test_concurrent_create_same_alias(seeded_db):
     match = next(t for t in tags if t["name"] == "D&D 5e")
     assert match["id"] == tid1
 
+
 async def test_max_tags_overflow(seeded_db):
     """create_tag returns None when MAX_TAGS_PER_CATEGORY reached."""
     from bot.db.queries import MAX_TAGS_PER_CATEGORY
+
     for i in range(MAX_TAGS_PER_CATEGORY):
         await queries.create_tag(seeded_db, GUILD, "system", f"System {i}", ADMIN)
     overflow = await queries.create_tag(seeded_db, GUILD, "system", "One Too Many", ADMIN)
@@ -371,12 +408,14 @@ GUILD = 100
 USER = 200
 CATALOG_PATH = "data/ttrpg_catalog.json"
 
+
 @pytest.fixture
 async def seeded_db(db):
     await queries.ensure_guild(db, GUILD)
     await queries.ensure_user(db, USER)
     await queries.create_tag(db, GUILD, "system", "D&D 5e", USER)
     return db
+
 
 async def test_guard_prevents_dnd_duplicate(seeded_db):
     """Typing 'DnD' when 'D&D 5e' exists should match, not create new."""
@@ -388,6 +427,7 @@ async def test_guard_prevents_dnd_duplicate(seeded_db):
     assert name == "D&D 5e"
     assert score >= MATCH_THRESHOLD
 
+
 async def test_guard_allows_novel_input(seeded_db):
     cat = load_catalog(CATALOG_PATH)
     index = build_alias_index(cat)
@@ -395,6 +435,7 @@ async def test_guard_allows_novel_input(seeded_db):
     catalog_names = get_catalog_names(cat, "system")
     name, score = find_tag_match("My Homebrew System", existing, catalog_names, index)
     assert name is None or score < SUGGEST_THRESHOLD
+
 
 async def test_guard_auto_creates_canonical_in_unseeded_guild(db):
     """Alias match in guild with no tags should return canonical name."""
@@ -409,6 +450,7 @@ async def test_guard_auto_creates_canonical_in_unseeded_guild(db):
     tid = await queries.create_tag(db, GUILD, "system", name, USER)
     assert tid is not None
 
+
 async def test_autocomplete_includes_catalog_entries(seeded_db):
     """Autocomplete should return catalog entries even when not in guild tags."""
     cat = load_catalog(CATALOG_PATH)
@@ -418,6 +460,7 @@ async def test_autocomplete_includes_catalog_entries(seeded_db):
     combined = list(dict.fromkeys(guild_names + catalog_names))
     matches = [n for n in combined if "mother" in n.lower()]
     assert "Mothership" in matches
+
 
 async def test_guard_typo_suggests(seeded_db):
     """Typo should get a suggestion, not auto-match."""
@@ -495,11 +538,13 @@ import json
 import pytest
 from bot.utils.tag_matching import load_catalog, build_alias_index
 
+
 def test_catalog_json_valid():
     cat = load_catalog("data/ttrpg_catalog.json")
     assert len(cat["system"]) > 100
     assert len(cat["tone"]) > 30
     assert len(cat["setting"]) > 50
+
 
 def test_catalog_no_duplicate_aliases():
     cat = load_catalog("data/ttrpg_catalog.json")
@@ -519,6 +564,7 @@ def test_catalog_no_duplicate_aliases():
                     pytest.fail(f"Duplicate alias: '{alias}' ({canonical}) vs '{seen[akey]}'")
                 seen[akey] = canonical
 
+
 def test_catalog_defaults_exist_in_entries():
     with open("data/ttrpg_catalog.json") as f:
         raw = json.load(f)
@@ -527,6 +573,7 @@ def test_catalog_defaults_exist_in_entries():
         entry_names = {e["name"] for e in raw[category] if isinstance(e, dict)}
         for name in defaults[category]:
             assert name in entry_names, f"Default '{name}' not found in {category} entries"
+
 
 def test_catalog_all_entries_have_name():
     with open("data/ttrpg_catalog.json") as f:
