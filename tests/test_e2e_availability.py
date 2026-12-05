@@ -1,6 +1,5 @@
 """E2E tests for /available, /available-quick, /available-clear, feature gates."""
 
-import datetime
 
 import pytest
 

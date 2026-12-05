@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, field
-
+from dataclasses import dataclass
 
 _msg_id_counter = itertools.count(1_000_000)
 
