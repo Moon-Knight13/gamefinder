@@ -3,70 +3,46 @@
 ## Prerequisites
 
 - OCI account (free tier or Pay-As-You-Go for termination protection)
-- SSH key pair generated locally
-- GitHub repo cloned
+- GitHub repo access
 
-## 1. Create OCI Instance
+## 1. Provision OCI Instance (automated)
 
-**Console → Compute → Create Instance:**
-
-| Setting | Value |
-|---|---|
-| Shape | VM.Standard.A1.Flex (ARM) |
-| OCPUs | 1 (free tier allows up to 4) |
-| Memory | 6 GB (free tier allows up to 24 GB) |
-| Image | Canonical Ubuntu 22.04 Minimal aarch64 |
-| Boot volume | 50 GB (free tier allows up to 200 GB) |
-| SSH key | Upload your public key |
-
-**Advanced → Initialization script:** paste contents of `deploy/cloud-init.yml`
-
-> **Tip:** Free tier instances can be hard to provision (capacity). Keep
-> retrying or use the OCI CLI with `--wait-for-state RUNNING`.
-
-## 2. Configure Security List (Network)
-
-**Console → Networking → Virtual Cloud Networks → Security Lists:**
-
-### Ingress Rules
-
-| Source | Protocol | Dest Port | Description |
-|---|---|---|---|
-| Your IP/32 | TCP | 22 | SSH from your IP only |
-
-**Remove** the default "0.0.0.0/0 → port 22" rule that OCI creates.
-
-### Egress Rules
-
-| Destination | Protocol | Dest Port | Description |
-|---|---|---|---|
-| 0.0.0.0/0 | TCP | 443 | Discord API (gateway + REST) |
-| 0.0.0.0/0 | TCP | 80 | Package updates |
-
-Default "allow all egress" is acceptable — bot needs outbound HTTPS.
-
-## 3. First SSH + Verify Cloud-Init
+From OCI Cloud Shell:
 
 ```bash
-ssh ubuntu@<instance-public-ip>
-
-# Verify cloud-init completed
-sudo cloud-init status --wait
-# Should show: status: done
-
-# Verify hardening
-sudo ufw status          # active, SSH only
-sudo fail2ban-client status sshd  # enabled
-sudo sshd -T | grep passwordauthentication  # no
-docker --version         # installed
+git clone https://github.com/Moon-Knight13/gamefinder.git
+cd gamefinder
+bash deploy/provision-oci.sh
 ```
 
-## 4. First Deploy
+The script creates all infrastructure idempotently (safe to re-run):
+- Compartment, VCN, internet gateway, route table, security list, subnet
+- SSH key (RSA-4096, FIPS-safe for Cloud Shell)
+- VM.Standard.E2.1.Micro instance with cloud-init hardening
+- Security list restricts SSH to your current IP
 
-Run the automated first-deploy script:
+On completion it prints:
+- SSH command to connect
+- GitHub secrets to add (OCI_SSH_KEY, OCI_HOST, OCI_USER)
+- Next steps
+
+## 2. GitHub Secrets
+
+Add the three secrets printed by the provision script:
+
+**repo Settings → Secrets and variables → Actions → New repository secret**
+
+| Secret | Value |
+|---|---|
+| `OCI_SSH_KEY` | Private SSH key (must include trailing newline) |
+| `OCI_HOST` | Public IP of the OCI instance |
+| `OCI_USER` | `ubuntu` |
+
+## 3. First Deploy
+
+SSH to the instance (command printed by provision script), then:
 
 ```bash
-ssh ubuntu@<instance-public-ip>
 cd /opt/gamefinder
 git clone https://github.com/Moon-Knight13/gamefinder.git .
 bash deploy/first-deploy.sh
@@ -75,37 +51,20 @@ bash deploy/first-deploy.sh
 The script will:
 1. Copy `deploy/docker-compose.prod.yml` into place
 2. Prompt for your Discord bot token and create `.env`
-3. Pull the latest image from GHCR
+3. Pull from GHCR (or build locally if no image exists yet)
 4. Start the bot and show logs
 
 Verify you see "GameFinder ready as ..." in the output.
 
-## 5. CI/CD Pipeline
+## 4. CI/CD Pipeline
 
 Deployments are automated via GitHub Actions. The pipeline:
 
 1. **CI** (every push/PR): lint with ruff, run pytest (386 tests)
-2. **CD** (on GitHub release): build ARM64 Docker image, push to GHCR, SSH to OCI instance and restart
+2. **CD** (on GitHub release): build amd64 Docker image, push to GHCR, SSH to OCI instance and restart
+3. **Verify**: after successful deploy, appends "Deploy verified" timestamp to release notes
 
 The CD workflow lives in `.github/workflows/deploy.yml`.
-
-### GitHub Secrets Setup
-
-Go to **repo Settings → Secrets and variables → Actions → New repository secret** and add:
-
-| Secret | Value |
-|---|---|
-| `OCI_SSH_KEY` | Private SSH key for the OCI instance (must include trailing newline) |
-| `OCI_HOST` | Public IP of the OCI instance |
-| `OCI_USER` | `ubuntu` |
-
-> **Important:** When pasting `OCI_SSH_KEY`, ensure the private key ends with
-> a newline character. Without it, `appleboy/ssh-action` will fail to authenticate.
-
-> **Security:** After creating the instance, get its SSH host key fingerprint
-> (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the instance) and add
-> it as the `fingerprint` input to the `appleboy/ssh-action` step in
-> `deploy.yml` to prevent MITM attacks on first connection.
 
 ### Creating a Release (triggers deploy)
 
@@ -117,7 +76,7 @@ git push origin v1.0.0
 Then go to **GitHub → Releases → Draft a new release**, select the tag, and publish.
 Publishing the release triggers the CD workflow automatically.
 
-## 6. Updates
+## 5. Updates
 
 **Preferred: release-triggered CD** (see above). Create a GitHub release
 and the pipeline handles building, pushing, and deploying.
@@ -131,7 +90,7 @@ docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-## 7. Backups
+## 6. Backups
 
 SQLite DB lives in Docker volume `bot-data`. Back up daily:
 
@@ -144,7 +103,7 @@ SQLite DB lives in Docker volume `bot-data`. Back up daily:
 For OCI block volume backups (~$2/mo): Console → Block Storage → Boot
 Volumes → Create Backup.
 
-## 8. Monitoring
+## 7. Monitoring
 
 ```bash
 # Bot logs
