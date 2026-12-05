@@ -1,6 +1,8 @@
 # GameFinder
 
 [![ci](https://github.com/Moon-Knight13/gamefinder/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Moon-Knight13/gamefinder/actions/workflows/ci.yml)
+[![deploy](https://github.com/Moon-Knight13/gamefinder/actions/workflows/deploy.yml/badge.svg)](https://github.com/Moon-Knight13/gamefinder/actions/workflows/deploy.yml)
+[![health](https://github.com/Moon-Knight13/gamefinder/actions/workflows/health.yml/badge.svg)](https://github.com/Moon-Knight13/gamefinder/actions/workflows/health.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![discord.py 2.4+](https://img.shields.io/badge/discord.py-2.4+-5865F2.svg)](https://github.com/Rapptz/discord.py)
@@ -204,14 +206,15 @@ python -m bot
 
 ```bash
 pip install -e ".[dev]"
-pytest -v          # 281 tests
+pytest -v          # 386 tests
 ruff check .       # lint
 ```
 
 ### Testing
 
-The test suite includes:
+386 tests covering:
 - **Unit tests** — database queries, RSVP logic, availability CRUD, feature gates, settings
+- **E2E tests** — 76 end-to-end tests covering all cog handlers, cross-cutting concerns, calendar sync
 - **BDD scenarios** — full user story flows (player, DM, game, quorum)
 - **Stress tests** — 50 players, 20 concurrent games, 30 simultaneous updates
 - **Test factory** — `tests/factory.py` generates realistic TTRPG scenarios with configurable party archetypes
@@ -238,9 +241,18 @@ Every query scopes by `guild_id` — no cross-server data leakage.
 
 ### Deployment
 
-Target: Oracle Cloud Always Free ARM VM. Docker Compose with volume-mounted
-SQLite. Bot connects outbound to Discord gateway — no exposed ports, no web
-server, no domain needed. GitHub Actions CI runs tests and linting on every push.
+Target: Oracle Cloud Always Free (VM.Standard.E2.1.Micro, amd64). Docker
+Compose with volume-mounted SQLite. Bot connects outbound to Discord
+gateway — no exposed ports, no web server, no domain needed.
+
+**CI/CD pipeline:**
+1. **CI** (every push/PR) — ruff lint + 386 pytest tests
+2. **CD** (on GitHub release) — build Docker image, push to GHCR, SSH deploy to OCI
+3. **Health** (every 30 min) — SSH health check with GitHub Actions badge
+4. **Verify** — successful deploy appends timestamp to release notes
+
+**One-command provisioning:** `bash deploy/provision-oci.sh` from OCI Cloud
+Shell creates all infrastructure idempotently. See `deploy/DEPLOYMENT.md`.
 
 ## Privacy
 

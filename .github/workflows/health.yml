@@ -1,0 +1,33 @@
+name: health
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check bot health via SSH
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: ${{ secrets.OCI_USER }}
+          key: ${{ secrets.OCI_SSH_KEY }}
+          script: |
+            cd /opt/gamefinder
+            STATUS=$(docker compose -f docker-compose.prod.yml ps --format json 2>/dev/null | head -1)
+            if echo "$STATUS" | grep -q '"running"'; then
+              echo "OK: Container running"
+              docker compose -f docker-compose.prod.yml logs --tail=3 --no-log-prefix 2>/dev/null | tail -1
+            else
+              echo "FAIL: Container not running"
+              docker compose -f docker-compose.prod.yml ps 2>/dev/null
+              docker compose -f docker-compose.prod.yml logs --tail=10 2>/dev/null
+              exit 1
+            fi

@@ -30,7 +30,8 @@ Disabled subsystems (via `template.conf`):
 - SQLite via aiosqlite
 - APScheduler for timed jobs (reminders, purge)
 - Docker for deployment
-- Oracle Cloud free tier ARM VM (production)
+- Oracle Cloud free tier VM.Standard.E2.1.Micro amd64 (production)
+- GitHub Actions CI/CD with GHCR
 
 ## Security — hard rules
 

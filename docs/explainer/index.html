@@ -625,8 +625,33 @@ footer a:hover { text-decoration: underline; }
   </div>
 </div>
 
+<div class="phase" style="margin-top:2rem">Deployment &amp; Operations</div>
+<div class="tl">
+  <div class="st">
+    <div class="st-dot" style="background:var(--green)"></div>
+    <div class="st-head"><span class="who who-bot">CI/CD</span> <span class="st-title">Automated Pipeline</span></div>
+    <div class="st-narr">
+      Every push runs <strong>386 tests</strong> + ruff lint. GitHub releases trigger Docker build, push to GHCR, and SSH deploy to OCI — with deploy-verified timestamp on success.
+    </div>
+  </div>
+  <div class="st">
+    <div class="st-dot" style="background:var(--green)"></div>
+    <div class="st-head"><span class="who who-bot">Infra</span> <span class="st-title">Oracle Cloud Free Tier</span></div>
+    <div class="st-narr">
+      Single <code>provision-oci.sh</code> creates all infrastructure from OCI Cloud Shell: compartment, VCN, subnet, security list, instance with cloud-init hardening. Idempotent — safe to re-run.
+    </div>
+  </div>
+  <div class="st">
+    <div class="st-dot" style="background:var(--green)"></div>
+    <div class="st-head"><span class="who who-bot">Health</span> <span class="st-title">30-Minute Health Check</span></div>
+    <div class="st-narr">
+      GitHub Actions cron checks container status every 30 minutes via SSH. Health badge on README — no Discord or OCI console access needed to verify uptime.
+    </div>
+  </div>
+</div>
+
 <footer>
-  <a href="https://github.com/Moon-Knight13/gamefinder">GameFinder on GitHub</a> · MIT License · 290 tests · 15 tables · 243-entry TTRPG catalog
+  <a href="https://github.com/Moon-Knight13/gamefinder">GameFinder on GitHub</a> · MIT License · 386 tests · 15 tables · 243-entry TTRPG catalog
 </footer>
 
 </div>
