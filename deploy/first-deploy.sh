@@ -58,7 +58,8 @@ if docker compose -f docker-compose.prod.yml pull 2>/dev/null; then
     docker compose -f docker-compose.prod.yml up -d
 else
     echo "GHCR pull failed (image may not exist yet). Building locally..."
-    docker compose up -d --build
+    echo "WARNING: Local build on 1GB instance may be slow or OOM. Consider building in CI first."
+    docker compose -f docker-compose.prod.yml up -d --build
     echo "NOTE: First GitHub release will push to GHCR. Future deploys will pull from there."
 fi
 

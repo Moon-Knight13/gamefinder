@@ -13,6 +13,7 @@ packages:
   - ufw
   - unattended-upgrades
   - apt-listchanges
+  - iptables-persistent
 
 # Disable password SSH, enforce key-only
 ssh_pwauth: false

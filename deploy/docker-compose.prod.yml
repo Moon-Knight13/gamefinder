@@ -1,6 +1,7 @@
 services:
   gamefinder:
     image: ghcr.io/moon-knight13/gamefinder:latest
+    build: .
     pull_policy: always
     restart: unless-stopped
     env_file: .env

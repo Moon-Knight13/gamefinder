@@ -40,11 +40,11 @@ get_or_create() {
     local name="$1" list_cmd="$2" create_cmd="$3"
     local existing
     existing=$(eval "$list_cmd") || true
-    if [[ -n "$existing" ]]; then
-        echo "  $name already exists: ${existing:0:80}"
+    if [[ -n "$existing" && "$existing" != "null" ]]; then
+        echo "  $name already exists: ${existing:0:80}" >&2
         echo "$existing"
     else
-        echo "  Creating $name..."
+        echo "  Creating $name..." >&2
         eval "$create_cmd"
     fi
 }
@@ -127,7 +127,27 @@ fi
 
 # --- 7. Security List ---
 echo "7. Security list"
-MY_IP=$(curl -s ifconfig.me)/32
+DETECTED_IP=$(curl -sf --max-time 5 ifconfig.me 2>/dev/null || echo "")
+if [[ -n "$DETECTED_IP" ]]; then
+    echo "  Detected IP: $DETECTED_IP" >&2
+    echo "  Enter your SSH source IP (or press Enter for $DETECTED_IP, or 'any' for 0.0.0.0/0):" >&2
+    read -r USER_IP
+    if [[ "$USER_IP" == "any" ]]; then
+        MY_IP="0.0.0.0/0"
+    elif [[ -n "$USER_IP" ]]; then
+        MY_IP="$USER_IP/32"
+    else
+        MY_IP="$DETECTED_IP/32"
+    fi
+else
+    echo "  Could not detect IP. Enter your SSH source IP (or 'any' for 0.0.0.0/0):" >&2
+    read -r USER_IP
+    if [[ "$USER_IP" == "any" ]]; then
+        MY_IP="0.0.0.0/0"
+    else
+        MY_IP="$USER_IP/32"
+    fi
+fi
 SL_OCID=$(get_or_create "$SL_NAME" \
     "oci network security-list list --compartment-id '$COMP_OCID' --vcn-id '$VCN_OCID' --display-name '$SL_NAME' --lifecycle-state AVAILABLE --query 'data[0].id' --raw-output 2>/dev/null" \
     "oci network security-list create --compartment-id '$COMP_OCID' --vcn-id '$VCN_OCID' --display-name '$SL_NAME' \
@@ -184,11 +204,19 @@ echo "  Image: ${IMAGE_OCID:0:40}..."
 
 # --- 11. Instance ---
 echo "11. Instance"
-INSTANCE_OCID=$(oci compute instance list --compartment-id "$COMP_OCID" --display-name "$INSTANCE_NAME" \
-    --lifecycle-state RUNNING --query 'data[0].id' --raw-output 2>/dev/null || echo "")
+INSTANCE_OCID=""
+for state in RUNNING STARTING STOPPED PROVISIONING; do
+    INSTANCE_OCID=$(oci compute instance list --compartment-id "$COMP_OCID" --display-name "$INSTANCE_NAME" \
+        --lifecycle-state "$state" --query 'data[0].id' --raw-output 2>/dev/null || echo "")
+    if [[ -n "$INSTANCE_OCID" && "$INSTANCE_OCID" != "null" ]]; then
+        echo "  Instance already exists (state: $state): ${INSTANCE_OCID:0:40}..."
+        break
+    fi
+    INSTANCE_OCID=""
+done
 
-if [[ -n "$INSTANCE_OCID" && "$INSTANCE_OCID" != "null" ]]; then
-    echo "  Instance already running: ${INSTANCE_OCID:0:40}..."
+if [[ -n "$INSTANCE_OCID" ]]; then
+    echo "  Skipping launch."
 else
     echo "  Launching instance (this takes 2-5 minutes)..."
     CLOUD_INIT_B64=$(base64 -w0 "$CLOUD_INIT")

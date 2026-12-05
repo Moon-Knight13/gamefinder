@@ -5,7 +5,7 @@ on:
     types: [published]
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 concurrency:
@@ -88,11 +88,15 @@ jobs:
       - name: Label release as deploy-verified
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
         run: |
-          CURRENT=$(gh release view "${{ github.event.release.tag_name }}" \
-            --repo "${{ github.repository }}" --json body -q .body)
-          gh release edit "${{ github.event.release.tag_name }}" \
-            --repo "${{ github.repository }}" \
+          CURRENT=$(gh release view "$TAG" --repo "$REPO" --json body -q .body)
+          if echo "$CURRENT" | grep -q "Deploy verified"; then
+            echo "Already marked as deploy-verified, skipping."
+            exit 0
+          fi
+          gh release edit "$TAG" --repo "$REPO" \
             --notes "${CURRENT}
 
           ---
