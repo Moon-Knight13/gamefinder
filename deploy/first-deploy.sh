@@ -53,11 +53,14 @@ fi
 
 echo ""
 echo "Pulling image from GHCR..."
-docker compose -f docker-compose.prod.yml pull
-
-echo ""
-echo "Starting bot..."
-docker compose -f docker-compose.prod.yml up -d
+if docker compose -f docker-compose.prod.yml pull 2>/dev/null; then
+    echo "Starting bot from GHCR image..."
+    docker compose -f docker-compose.prod.yml up -d
+else
+    echo "GHCR pull failed (image may not exist yet). Building locally..."
+    docker compose up -d --build
+    echo "NOTE: First GitHub release will push to GHCR. Future deploys will pull from there."
+fi
 
 echo ""
 echo "Waiting 5 seconds for container to start..."
