@@ -208,9 +208,7 @@ def validate_ics_url(url: str) -> bool:
         return False
     if host.startswith("169.254.") or host.startswith("10."):
         return False
-    if host.startswith("192.168.") or host.startswith("172."):
-        return False
-    return True
+    return not (host.startswith("192.168.") or host.startswith("172."))
 
 
 def mask_url(url: str) -> str:
@@ -220,27 +218,26 @@ def mask_url(url: str) -> str:
 
 
 async def fetch_ics(
-    url: str, timeout: int = 10, max_size: int = 5_242_880
+    url: str, timeout_seconds: int = 10, max_size: int = 5_242_880
 ) -> bytes:
     import aiohttp
 
     try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                url,
-                timeout=aiohttp.ClientTimeout(total=timeout),
-                headers={"User-Agent": "GameFinder-Bot/1.0"},
-            ) as resp:
-                if resp.status != 200:
-                    raise CalendarFetchError(
-                        f"HTTP {resp.status}"
-                    )
-                data = await resp.content.read(max_size + 1)
-                if len(data) > max_size:
-                    raise CalendarFetchError(
-                        "Response too large"
-                    )
-                return data
+        async with aiohttp.ClientSession() as session, session.get(
+            url,
+            timeout=aiohttp.ClientTimeout(total=timeout_seconds),
+            headers={"User-Agent": "GameFinder-Bot/1.0"},
+        ) as resp:
+            if resp.status != 200:
+                raise CalendarFetchError(
+                    f"HTTP {resp.status}"
+                )
+            data = await resp.content.read(max_size + 1)
+            if len(data) > max_size:
+                raise CalendarFetchError(
+                    "Response too large"
+                )
+            return data
     except CalendarFetchError:
         raise
     except aiohttp.ClientError:
