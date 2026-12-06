@@ -16,6 +16,170 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+LEAD_TIME_OPTIONS = [3, 5, 7, 10]
+CUTOFF_OPTIONS = [12, 24, 48]
+
+
+class AutopilotSettingsView(discord.ui.View):
+    """Button-based autopilot config. Ephemeral, sent to campaign creator."""
+
+    def __init__(
+        self, db, campaign_id: int, guild_id: int
+    ) -> None:
+        super().__init__(timeout=120)
+        self.db = db
+        self.campaign_id = campaign_id
+        self.guild_id = guild_id
+        self.lead_time = 7
+        self.cutoff = 24
+        self._rebuild_buttons()
+
+    def _rebuild_buttons(self) -> None:
+        self.clear_items()
+        for days in LEAD_TIME_OPTIONS:
+            style = (
+                discord.ButtonStyle.primary
+                if days == self.lead_time
+                else discord.ButtonStyle.secondary
+            )
+            btn = discord.ui.Button(
+                label=f"{days}d",
+                style=style,
+                custom_id=f"ap_lead:{days}",
+                row=0,
+            )
+            btn.callback = self._make_lead_callback(days)
+            self.add_item(btn)
+
+        for hours in CUTOFF_OPTIONS:
+            style = (
+                discord.ButtonStyle.primary
+                if hours == self.cutoff
+                else discord.ButtonStyle.secondary
+            )
+            btn = discord.ui.Button(
+                label=f"{hours}h",
+                style=style,
+                custom_id=f"ap_cut:{hours}",
+                row=1,
+            )
+            btn.callback = self._make_cutoff_callback(hours)
+            self.add_item(btn)
+
+        confirm = discord.ui.Button(
+            label="Turn On Autopilot",
+            style=discord.ButtonStyle.green,
+            emoji="✅",
+            row=2,
+        )
+        confirm.callback = self._confirm
+        self.add_item(confirm)
+
+        cancel = discord.ui.Button(
+            label="Cancel",
+            style=discord.ButtonStyle.grey,
+            row=2,
+        )
+        cancel.callback = self._cancel
+        self.add_item(cancel)
+
+    def _make_lead_callback(self, days: int):
+        async def callback(interaction: discord.Interaction) -> None:
+            self.lead_time = days
+            self._rebuild_buttons()
+            campaign = await queries.get_campaign(
+                self.db, self.campaign_id, self.guild_id
+            )
+            await interaction.response.edit_message(
+                embed=self.build_embed(campaign), view=self
+            )
+        return callback
+
+    def _make_cutoff_callback(self, hours: int):
+        async def callback(interaction: discord.Interaction) -> None:
+            self.cutoff = hours
+            self._rebuild_buttons()
+            campaign = await queries.get_campaign(
+                self.db, self.campaign_id, self.guild_id
+            )
+            await interaction.response.edit_message(
+                embed=self.build_embed(campaign), view=self
+            )
+        return callback
+
+    async def _confirm(self, interaction: discord.Interaction) -> None:
+        if self.lead_time * 24 <= self.cutoff:
+            await interaction.response.edit_message(
+                content=(
+                    f"Lead time ({self.lead_time}d) must exceed "
+                    f"cutoff ({self.cutoff}h)."
+                ),
+                embed=None,
+                view=None,
+            )
+            return
+
+        await queries.update_campaign_autopilot(
+            self.db,
+            self.campaign_id,
+            self.guild_id,
+            auto_confirm=1,
+            lead_time_days=self.lead_time,
+            rsvp_cutoff_hours=self.cutoff,
+        )
+        await queries.set_feature(
+            self.db, self.guild_id, "session_autopilot", True
+        )
+        await interaction.response.edit_message(
+            content=(
+                f"⚡ **Autopilot ON** — "
+                f"DMs sent {self.lead_time}d before, "
+                f"cutoff {self.cutoff}h before session."
+            ),
+            embed=None,
+            view=None,
+        )
+        self.stop()
+
+    async def _cancel(self, interaction: discord.Interaction) -> None:
+        await interaction.response.edit_message(
+            content="Autopilot setup cancelled.",
+            embed=None,
+            view=None,
+        )
+        self.stop()
+
+    def build_embed(self, campaign: dict) -> discord.Embed:
+        status = "ON" if campaign.get("auto_confirm") else "OFF"
+        embed = discord.Embed(
+            title=f"⚡ Autopilot Settings — {campaign['title']}",
+            description=(
+                "Bot will DM your roster before each session "
+                "and check if enough players can make it."
+            ),
+            color=0x5865F2,
+        )
+        embed.add_field(
+            name=f"\U0001f4c5 Ask how far ahead? [{self.lead_time}d]",
+            value=" / ".join(
+                f"**{d}d**" if d == self.lead_time else f"{d}d"
+                for d in LEAD_TIME_OPTIONS
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name=f"⏰ Deadline to respond? [{self.cutoff}h]",
+            value=" / ".join(
+                f"**{h}h**" if h == self.cutoff else f"{h}h"
+                for h in CUTOFF_OPTIONS
+            ),
+            inline=False,
+        )
+        embed.set_footer(
+            text=f"Campaign #{self.campaign_id} · Currently {status}"
+        )
+        return embed
+
 
 class SessionConfirmView(discord.ui.View):
     """Confirm/decline session attendance. Sent as DM to roster members."""

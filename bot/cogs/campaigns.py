@@ -154,6 +154,47 @@ class RosterView(discord.ui.View):
     async def spectate(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._handle(interaction, "spectate")
 
+    @discord.ui.button(
+        label="Autopilot",
+        style=discord.ButtonStyle.primary,
+        custom_id="campaign:autopilot",
+        emoji="⚡",
+    )
+    async def autopilot(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        if not self.db:
+            self.db = interaction.client.db
+        campaign_id = self._extract_id(interaction.message)
+        if not campaign_id:
+            await interaction.response.send_message(
+                "Campaign not found.", ephemeral=True
+            )
+            return
+        campaign = await queries.get_campaign(
+            self.db, campaign_id, interaction.guild_id
+        )
+        if not campaign:
+            await interaction.response.send_message(
+                "Campaign not found.", ephemeral=True
+            )
+            return
+        if campaign["creator_id"] != interaction.user.id:
+            await interaction.response.send_message(
+                "Only the campaign creator can configure autopilot.",
+                ephemeral=True,
+            )
+            return
+        from bot.cogs.autopilot import AutopilotSettingsView
+
+        view = AutopilotSettingsView(
+            self.db, campaign_id, interaction.guild_id
+        )
+        embed = view.build_embed(campaign)
+        await interaction.response.send_message(
+            embed=embed, view=view, ephemeral=True
+        )
+
     async def _handle(self, interaction: discord.Interaction, action: str) -> None:
         if not self.db:
             self.db = interaction.client.db
