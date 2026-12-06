@@ -135,37 +135,20 @@ experience — no web links, no external tools, everything inside Discord.
 | `/gf-prefs show` | View your DM preferences for this server |
 | `/gf-prefs set` | Set a DM preference (player cap, session count, cadence, etc.) |
 
-## Quick Start
+## Getting Started
 
-1. **Invite the bot** to your Discord server (invite link TBD)
+1. **Add GameFinder** to your server — [invite link](https://discord.com/oauth2/authorize?client_id=1314289879399309334&permissions=8589936640&integration_type=0&scope=bot+applications.commands)
 2. Run `/setup` to configure timezone and scheduling channel
 3. Run `/tags seed` to pre-populate game system/tone/setting tags
 4. Members run `/available` to mark when they're free
 5. DMs check `/windows` — post games directly from the best windows
 
-## Self-Hosting
+## Source Code
 
-### Prerequisites
-- Python 3.12+
-- A Discord bot token ([create one here](https://discord.com/developers/applications))
+This repo is the source for the live GameFinder bot. It's deployed on
+Oracle Cloud free tier with automated CI/CD — see `deploy/DEPLOYMENT.md`.
 
-### Docker (recommended)
-
-```bash
-git clone https://github.com/Moon-Knight13/gamefinder.git
-cd gamefinder
-cp .env.example .env
-# Edit .env — add your DISCORD_TOKEN
-docker compose up -d
-```
-
-The image is also available on GHCR:
-
-```bash
-docker pull ghcr.io/moon-knight13/gamefinder:latest
-```
-
-### Local
+### Running Locally (development)
 
 ```bash
 git clone https://github.com/Moon-Knight13/gamefinder.git
@@ -176,20 +159,19 @@ cp .env.example .env
 python -m bot
 ```
 
-### Discord Bot Setup
+### Docker
 
-1. Create app at https://discord.com/developers/applications
-2. Bot page: Reset Token, save to `.env` as `DISCORD_TOKEN`
-3. OAuth2 scopes: `applications.commands` + `bot`
-4. Bot permissions: Send Messages, Embed Links, Create Events, Manage Threads
-5. Use Install Link to invite to your server
+```bash
+docker compose up -d
+```
+
+Image also on GHCR: `ghcr.io/moon-knight13/gamefinder:latest`
 
 ### Environment Variables
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `DISCORD_TOKEN` | Yes | — | Bot token from Discord Developer Portal |
-| `DISCORD_MCP_TOKEN` | No | — | Token for MCP Discord integration (dev only) |
 | `DB_PATH` | No | `data/gamefinder.db` | SQLite database path |
 | `LOG_LEVEL` | No | `INFO` | Logging level |
 | `DEV_MODE` | No | `false` | Enable dev commands (`/simulate-*`) |

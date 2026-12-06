@@ -66,6 +66,12 @@ class GameFinder(commands.Bot):
     async def on_ready(self) -> None:
         log.info("GameFinder ready as %s (ID: %s)", self.user, self.user.id if self.user else "?")
         log.info("Guilds: %d", len(self.guilds))
+        await self.change_presence(
+            activity=discord.Activity(
+                type=discord.ActivityType.watching,
+                name="/windows | /available",
+            )
+        )
         await self.setup_hook_error_handlers()
 
         from bot.scheduler import setup_scheduler
