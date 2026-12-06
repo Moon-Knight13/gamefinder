@@ -76,6 +76,17 @@
 </details>
 
 <details>
+<summary><strong>Session Autopilot</strong></summary>
+
+- **Automated confirmation** — bot DMs roster members before each session, tracks confirm/decline
+- **Quorum check** — Discord Event created only when enough players confirm (no event spam)
+- **Reschedule suggestions** — if quorum not met, DM sees alternate dates from roster availability
+- **Backfill advertising** — when a player leaves, bot posts filtered vacancy to matching players
+- **DM approval gate** — backfill applicants need DM approval before joining the roster
+- **Configurable** — `/campaign-settings` sets lead time and RSVP cutoff per campaign
+</details>
+
+<details>
 <summary><strong>Game Posting & RSVP</strong></summary>
 
 - **Five-tier RSVP** — Going, Maybe, Can't Make It, Spectator, Waitlist
@@ -122,6 +133,7 @@
 | DM | `/game-create` | Post a new game |
 | DM | `/campaign-create` | Start a recurring campaign |
 | DM | `/session-complete` | Advance a campaign session |
+| DM | `/campaign-settings` | Configure autopilot (lead time, cutoff) |
 | Admin | `/setup` | Configure server settings |
 | Admin | `/tags seed` | Pre-populate from 243-entry TTRPG catalog |
 | Admin | `/widget` | Post live stats dashboard |
@@ -215,12 +227,12 @@ cd gamefinder
 pip install -e ".[dev]"
 cp .env.example .env       # add your DISCORD_TOKEN
 python -m bot              # run locally
-pytest -v                  # 386 tests
+pytest -v                  # 412 tests
 ruff check .               # lint
 docker compose up -d       # or run via Docker
 ```
 
-386 tests: unit, E2E (76 cog handler tests), BDD scenarios, stress tests (50 players, 20 concurrent games).
+412 tests: unit, E2E, BDD scenarios, stress tests (50 players, 20 concurrent games).
 
 ## Support & Feedback
 

@@ -63,7 +63,6 @@ async def _setup(db, lead_time_days=7):
 async def test_session_confirm_send_creates_confirmations(db):
     cid = await _setup(db, lead_time_days=7)
     target = datetime.date.today() + datetime.timedelta(days=7)
-    campaign = await queries.get_campaign(db, cid, GUILD_ID)
     sid = await queries.create_session_row(db, cid, 1, target.isoformat())
 
     members = {uid: _make_member(uid) for uid in (DM_ID, P1, P2, P3)}
