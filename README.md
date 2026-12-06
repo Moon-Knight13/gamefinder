@@ -137,7 +137,7 @@ experience — no web links, no external tools, everything inside Discord.
 
 ## Getting Started
 
-1. **Add GameFinder** to your server — [invite link](https://discord.com/oauth2/authorize?client_id=1314289879399309334&permissions=8589936640&integration_type=0&scope=bot+applications.commands)
+1. **Add GameFinder** to your server — [invite link](https://discord.com/oauth2/authorize?client_id=1575837688362434724&permissions=17592186129408&integration_type=0&scope=bot+applications.commands)
 2. Run `/setup` to configure timezone and scheduling channel
 3. Run `/tags seed` to pre-populate game system/tone/setting tags
 4. Members run `/available` to mark when they're free
