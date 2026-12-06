@@ -16,6 +16,8 @@ land in windows that actually work. Availability intelligence, not guesswork.
 Built with Discord's Components V2 for a native, interactive calendar
 experience — no web links, no external tools, everything inside Discord.
 
+**[See the visual explainer →](https://moon-knight13.github.io/gamefinder/)**
+
 ## How It Works
 
 ```
