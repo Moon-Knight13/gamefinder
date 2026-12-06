@@ -1185,17 +1185,21 @@ async def update_campaign_autopilot(
     rsvp_cutoff_hours: int | None = None,
 ) -> str | None:
     """Update autopilot settings. Returns error message on validation failure."""
-    if lead_time_days is not None and rsvp_cutoff_hours is not None:
-        if lead_time_days * 24 <= rsvp_cutoff_hours:
-            return "Lead time must be greater than cutoff (lead_time_days * 24 > rsvp_cutoff_hours)."
+    err = "Lead time must exceed cutoff (lead * 24h > cutoff)."
+    if (
+        lead_time_days is not None
+        and rsvp_cutoff_hours is not None
+        and lead_time_days * 24 <= rsvp_cutoff_hours
+    ):
+        return err
     if lead_time_days is not None and rsvp_cutoff_hours is None:
         campaign = await get_campaign(db, campaign_id, guild_id)
         if campaign and lead_time_days * 24 <= campaign["rsvp_cutoff_hours"]:
-            return "Lead time must be greater than cutoff (lead_time_days * 24 > rsvp_cutoff_hours)."
+            return err
     if rsvp_cutoff_hours is not None and lead_time_days is None:
         campaign = await get_campaign(db, campaign_id, guild_id)
         if campaign and campaign["lead_time_days"] * 24 <= rsvp_cutoff_hours:
-            return "Lead time must be greater than cutoff (lead_time_days * 24 > rsvp_cutoff_hours)."
+            return err
     updates = {}
     if auto_confirm is not None:
         updates["auto_confirm"] = auto_confirm

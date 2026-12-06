@@ -137,10 +137,12 @@ class RescheduleButton(discord.ui.Button):
             (self.session_id,),
         )
         if sess and sess["creator_id"] != interaction.user.id:
-            perms = interaction.user.guild_permissions if hasattr(interaction.user, "guild_permissions") else None
+            has_perms = hasattr(interaction.user, "guild_permissions")
+            perms = interaction.user.guild_permissions if has_perms else None
             if not (perms and perms.administrator):
                 await interaction.response.send_message(
-                    "Only the campaign creator or an admin can reschedule.", ephemeral=True
+                    "Only the campaign creator can reschedule.",
+                    ephemeral=True,
                 )
                 return
         await db.execute(
@@ -197,10 +199,12 @@ class CancelSessionButton(discord.ui.Button):
             (self.session_id,),
         )
         if sess and sess["creator_id"] != interaction.user.id:
-            perms = interaction.user.guild_permissions if hasattr(interaction.user, "guild_permissions") else None
+            has_perms = hasattr(interaction.user, "guild_permissions")
+            perms = interaction.user.guild_permissions if has_perms else None
             if not (perms and perms.administrator):
                 await interaction.response.send_message(
-                    "Only the campaign creator or an admin can cancel.", ephemeral=True
+                    "Only the campaign creator can cancel.",
+                    ephemeral=True,
                 )
                 return
         await db.execute(

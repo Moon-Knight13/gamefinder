@@ -435,7 +435,7 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                     hours=sess["rsvp_cutoff_hours"]
                 )
 
-                now = datetime.datetime.now(datetime.timezone.utc)
+                now = datetime.datetime.now(datetime.UTC)
                 if now < cutoff_dt:
                     continue
 
