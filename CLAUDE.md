@@ -30,6 +30,11 @@ Work is tracked on a per-repo GitHub Project board (see `docs/KANBAN_WORKFLOW.md
   the same PR. It is self-contained — no external requests, works offline and via Pages.
 - All DB queries MUST include `guild_id` in WHERE clause — no cross-guild data leakage.
 - Run quality checks before merge: pre-commit, semgrep, gitleaks, CI checks.
+- When adding or changing commands/features, update in the same PR:
+  - `README.md` command tables
+  - `CHANGELOG.md` under an `[Unreleased]` section
+  - `docs/explainer/index.html` if the change affects architecture or user-facing flow
+
 
 ## Style
 Default response style should be concise and precise.

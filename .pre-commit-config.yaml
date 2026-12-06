@@ -66,5 +66,5 @@ repos:
         name: Explainer updated alongside architecture changes
         entry: scripts/check-explainer-drift.sh
         language: script
-        files: ^(\.devcontainer/|\.claude/settings\.json$|\.claude/hooks/|\.claude/agents/|\.github/workflows/|scripts/(route-model|delegate-local|suggest-route)\.sh$|\.semgrep\.yml$|\.gitleaks\.toml$|template\.conf$)
+        files: ^(\.devcontainer/|\.claude/settings\.json$|\.claude/hooks/|\.claude/agents/|\.github/workflows/|scripts/(route-model|delegate-local|suggest-route)\.sh$|\.semgrep\.yml$|\.gitleaks\.toml$|template\.conf$|bot/cogs/|bot/bot\.py$)
         pass_filenames: false
