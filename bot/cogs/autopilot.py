@@ -130,8 +130,22 @@ class RescheduleButton(discord.ui.Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         db = interaction.client.db
+        sess = await db.fetch_one(
+            "SELECT s.*, c.creator_id, c.guild_id, c.title"
+            " FROM sessions s JOIN campaigns c ON s.campaign_id = c.id"
+            " WHERE s.id = ?",
+            (self.session_id,),
+        )
+        if sess and sess["creator_id"] != interaction.user.id:
+            perms = interaction.user.guild_permissions if hasattr(interaction.user, "guild_permissions") else None
+            if not (perms and perms.administrator):
+                await interaction.response.send_message(
+                    "Only the campaign creator or an admin can reschedule.", ephemeral=True
+                )
+                return
         await db.execute(
-            "UPDATE sessions SET date = ?, status = 'scheduled' WHERE id = ?",
+            "UPDATE sessions SET date = ?, status = 'scheduled', evaluated = 0"
+            " WHERE id = ?",
             (self.new_date, self.session_id),
         )
         await db.execute(
@@ -140,9 +154,27 @@ class RescheduleButton(discord.ui.Button):
         )
         await interaction.response.send_message(
             f"Session rescheduled to **{self.new_date} {self.new_block.capitalize()}**. "
-            "Roster members will be re-notified.",
+            "Notifying roster members...",
             ephemeral=True,
         )
+        if sess:
+            guild_id = sess["guild_id"]
+            roster = await queries.get_roster(db, guild_id, sess["campaign_id"])
+            guild = next(
+                (g for g in interaction.client.guilds if g.id == guild_id), None
+            )
+            if guild:
+                for row in roster:
+                    member = guild.get_member(row["user_id"])
+                    if member:
+                        try:
+                            await member.send(
+                                f"**{sess['title']}** session rescheduled to "
+                                f"**{self.new_date} {self.new_block.capitalize()}**. "
+                                "You'll get a new confirmation request."
+                            )
+                        except discord.HTTPException:
+                            log.debug("Could not DM user %d for reschedule", row["user_id"])
 
 
 class CancelSessionButton(discord.ui.Button):
@@ -157,8 +189,22 @@ class CancelSessionButton(discord.ui.Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         db = interaction.client.db
+        sess = await db.fetch_one(
+            "SELECT s.*, c.creator_id, c.guild_id, c.title, c.session_count,"
+            " c.sessions_completed"
+            " FROM sessions s JOIN campaigns c ON s.campaign_id = c.id"
+            " WHERE s.id = ?",
+            (self.session_id,),
+        )
+        if sess and sess["creator_id"] != interaction.user.id:
+            perms = interaction.user.guild_permissions if hasattr(interaction.user, "guild_permissions") else None
+            if not (perms and perms.administrator):
+                await interaction.response.send_message(
+                    "Only the campaign creator or an admin can cancel.", ephemeral=True
+                )
+                return
         await db.execute(
-            "UPDATE sessions SET status = 'cancelled' WHERE id = ?",
+            "UPDATE sessions SET status = 'cancelled', evaluated = 1 WHERE id = ?",
             (self.session_id,),
         )
         await db.execute(
@@ -167,8 +213,25 @@ class CancelSessionButton(discord.ui.Button):
             (self.session_id,),
         )
         await interaction.response.send_message(
-            "Session cancelled. Roster notified.", ephemeral=True
+            "Session cancelled. Notifying roster...", ephemeral=True
         )
+        if sess:
+            guild_id = sess["guild_id"]
+            roster = await queries.get_roster(db, guild_id, sess["campaign_id"])
+            guild = next(
+                (g for g in interaction.client.guilds if g.id == guild_id), None
+            )
+            if guild:
+                for row in roster:
+                    member = guild.get_member(row["user_id"])
+                    if member:
+                        try:
+                            await member.send(
+                                f"**{sess['title']}** session "
+                                f"#{sess['session_number']} has been cancelled."
+                            )
+                        except discord.HTTPException:
+                            log.debug("Could not DM user %d for cancel", row["user_id"])
 
 
 class BackfillPostView(discord.ui.View):
@@ -291,14 +354,26 @@ class BackfillApprovalView(discord.ui.View):
             await interaction.response.send_message("Request already resolved.", ephemeral=True)
             return
         campaign = await self.db.fetch_one(
-            "SELECT * FROM campaigns WHERE id = ?", (req["campaign_id"],)
+            "SELECT * FROM campaigns WHERE id = ?",
+            (req["campaign_id"],),
         )
         if not campaign:
             await interaction.response.send_message("Campaign not found.", ephemeral=True)
             return
-        await queries.add_to_roster(
+        if campaign["creator_id"] != interaction.user.id:
+            await interaction.response.send_message(
+                "Only the campaign creator can accept requests.", ephemeral=True
+            )
+            return
+        added = await queries.add_to_roster(
             self.db, campaign["guild_id"], req["campaign_id"], req["user_id"]
         )
+        if not added:
+            await interaction.response.send_message(
+                "Roster is already full. Request declined.", ephemeral=True
+            )
+            await queries.update_backfill_request(self.db, request_id, "declined")
+            return
         await queries.update_backfill_request(self.db, request_id, "accepted")
         await interaction.response.send_message(
             "Player accepted and added to roster!", ephemeral=True
@@ -316,6 +391,23 @@ class BackfillApprovalView(discord.ui.View):
         request_id = self._extract_request_id(interaction.message)
         if not request_id:
             await interaction.response.send_message("Request not found.", ephemeral=True)
+            return
+        req = await self.db.fetch_one(
+            "SELECT br.*, c.creator_id FROM backfill_requests br"
+            " JOIN campaigns c ON br.campaign_id = c.id"
+            " WHERE br.id = ?",
+            (request_id,),
+        )
+        if not req:
+            await interaction.response.send_message("Request not found.", ephemeral=True)
+            return
+        if req["creator_id"] != interaction.user.id:
+            await interaction.response.send_message(
+                "Only the campaign creator can decline requests.", ephemeral=True
+            )
+            return
+        if req["status"] != "pending":
+            await interaction.response.send_message("Request already resolved.", ephemeral=True)
             return
         await queries.update_backfill_request(self.db, request_id, "declined")
         await interaction.response.send_message("Request declined.", ephemeral=True)
@@ -488,4 +580,6 @@ class AutopilotCog(commands.Cog):
 async def setup(bot: GameFinder) -> None:
     bot.add_view(SessionConfirmView(bot.db))
     bot.add_view(BackfillPostView(bot.db))
+    bot.add_view(RescheduleView(bot.db))
+    bot.add_view(BackfillApprovalView(bot.db))
     await bot.add_cog(AutopilotCog(bot))

@@ -94,11 +94,11 @@ async def test_session_confirm_send_skips_already_notified(db):
 @pytest.mark.asyncio
 async def test_quorum_met_updates_session(db):
     cid = await _setup(db, lead_time_days=7)
-    target = datetime.date.today()
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
     await db.execute(
         "UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,)
     )
-    sid = await queries.create_session_row(db, cid, 1, target.isoformat())
+    sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
     for uid in (P1, P2, P3):
         await queries.create_confirmation(db, sid, uid)
         await queries.update_confirmation(db, sid, uid, "confirmed")
@@ -115,11 +115,11 @@ async def test_quorum_met_updates_session(db):
 @pytest.mark.asyncio
 async def test_quorum_not_met_keeps_scheduled(db):
     cid = await _setup(db, lead_time_days=7)
-    target = datetime.date.today()
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
     await db.execute(
         "UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,)
     )
-    sid = await queries.create_session_row(db, cid, 1, target.isoformat())
+    sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
     await queries.create_confirmation(db, sid, P1)
     await queries.update_confirmation(db, sid, P1, "confirmed")
     await queries.create_confirmation(db, sid, P2)

@@ -1025,8 +1025,16 @@ async def update_subscription_status(
 
 
 async def create_session_row(
-    db: Database, campaign_id: int, session_number: int, date: str
+    db: Database, campaign_id: int, session_number: int, date: str,
+    guild_id: int = 0,
 ) -> int:
+    if guild_id:
+        campaign = await db.fetch_one(
+            "SELECT id FROM campaigns WHERE id = ? AND guild_id = ?",
+            (campaign_id, guild_id),
+        )
+        if not campaign:
+            return 0
     await db.execute(
         "INSERT OR IGNORE INTO sessions (campaign_id, session_number, date)"
         " VALUES (?, ?, ?)",
@@ -1090,12 +1098,21 @@ async def update_confirmation(
 
 
 async def get_session_confirmations(
-    db: Database, session_id: int
+    db: Database, session_id: int, guild_id: int = 0,
 ) -> list[dict]:
-    rows = await db.fetch_all(
-        "SELECT * FROM session_confirmations WHERE session_id = ?",
-        (session_id,),
-    )
+    if guild_id:
+        rows = await db.fetch_all(
+            "SELECT sc.* FROM session_confirmations sc"
+            " JOIN sessions s ON sc.session_id = s.id"
+            " JOIN campaigns c ON s.campaign_id = c.id"
+            " WHERE sc.session_id = ? AND c.guild_id = ?",
+            (session_id, guild_id),
+        )
+    else:
+        rows = await db.fetch_all(
+            "SELECT * FROM session_confirmations WHERE session_id = ?",
+            (session_id,),
+        )
     return [dict(r) for r in rows]
 
 
@@ -1166,7 +1183,19 @@ async def update_campaign_autopilot(
     auto_confirm: int | None = None,
     lead_time_days: int | None = None,
     rsvp_cutoff_hours: int | None = None,
-) -> None:
+) -> str | None:
+    """Update autopilot settings. Returns error message on validation failure."""
+    if lead_time_days is not None and rsvp_cutoff_hours is not None:
+        if lead_time_days * 24 <= rsvp_cutoff_hours:
+            return "Lead time must be greater than cutoff (lead_time_days * 24 > rsvp_cutoff_hours)."
+    if lead_time_days is not None and rsvp_cutoff_hours is None:
+        campaign = await get_campaign(db, campaign_id, guild_id)
+        if campaign and lead_time_days * 24 <= campaign["rsvp_cutoff_hours"]:
+            return "Lead time must be greater than cutoff (lead_time_days * 24 > rsvp_cutoff_hours)."
+    if rsvp_cutoff_hours is not None and lead_time_days is None:
+        campaign = await get_campaign(db, campaign_id, guild_id)
+        if campaign and campaign["lead_time_days"] * 24 <= rsvp_cutoff_hours:
+            return "Lead time must be greater than cutoff (lead_time_days * 24 > rsvp_cutoff_hours)."
     updates = {}
     if auto_confirm is not None:
         updates["auto_confirm"] = auto_confirm
@@ -1175,18 +1204,26 @@ async def update_campaign_autopilot(
     if rsvp_cutoff_hours is not None:
         updates["rsvp_cutoff_hours"] = rsvp_cutoff_hours
     if not updates:
-        return
+        return None
     set_clause = ", ".join(f"{k} = ?" for k in updates)
     values = list(updates.values()) + [campaign_id, guild_id]
     await db.execute(
         f"UPDATE campaigns SET {set_clause} WHERE id = ? AND guild_id = ?",
         values,
     )
+    return None
 
 
 async def create_backfill_request(
-    db: Database, campaign_id: int, user_id: int
+    db: Database, campaign_id: int, user_id: int, guild_id: int = 0
 ) -> int:
+    if guild_id:
+        campaign = await db.fetch_one(
+            "SELECT id FROM campaigns WHERE id = ? AND guild_id = ?",
+            (campaign_id, guild_id),
+        )
+        if not campaign:
+            return 0
     cursor = await db.execute(
         "INSERT INTO backfill_requests (campaign_id, user_id) VALUES (?, ?)",
         (campaign_id, user_id),
@@ -1207,11 +1244,20 @@ async def update_backfill_request(
 
 
 async def get_pending_backfill_requests(
-    db: Database, campaign_id: int
+    db: Database, campaign_id: int, guild_id: int = 0
 ) -> list[dict]:
-    rows = await db.fetch_all(
-        "SELECT * FROM backfill_requests"
-        " WHERE campaign_id = ? AND status = 'pending'",
-        (campaign_id,),
-    )
+    if guild_id:
+        rows = await db.fetch_all(
+            "SELECT br.* FROM backfill_requests br"
+            " JOIN campaigns c ON br.campaign_id = c.id"
+            " WHERE br.campaign_id = ? AND br.status = 'pending'"
+            " AND c.guild_id = ?",
+            (campaign_id, guild_id),
+        )
+    else:
+        rows = await db.fetch_all(
+            "SELECT * FROM backfill_requests"
+            " WHERE campaign_id = ? AND status = 'pending'",
+            (campaign_id,),
+        )
     return [dict(r) for r in rows]

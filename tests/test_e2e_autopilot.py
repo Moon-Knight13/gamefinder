@@ -119,10 +119,11 @@ async def test_e2e_session_confirmed(db):
     for uid in (P1, P2, P3):
         await queries.update_confirmation(db, sid, uid, "confirmed")
 
-    # Check quorum — session date needs to be today for cutoff=0
+    # Check quorum — session date must be past for cutoff=0 to trigger
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
     await db.execute(
         "UPDATE sessions SET date = ? WHERE id = ?",
-        (datetime.date.today().isoformat(), sid),
+        (yesterday.isoformat(), sid),
     )
     await _session_confirm_check(bot)
 
@@ -134,8 +135,8 @@ async def test_e2e_session_confirmed(db):
 @pytest.mark.asyncio
 async def test_e2e_quorum_not_met_dm_gets_alternatives(db):
     cid = await _setup(db, lead_time_days=7)
-    target = datetime.date.today()
-    sid = await queries.create_session_row(db, cid, 1, target.isoformat())
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
+    sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
 
     for uid in (P1, P2, P3):
         await queries.create_confirmation(db, sid, uid)

@@ -418,20 +418,24 @@ async def _session_confirm_check(bot: GameFinder) -> None:
             sessions = await queries.get_sessions_at_cutoff(bot.db, guild.id)
 
             config = await queries.get_guild_config(bot.db, guild.id)
-            guild_tz_name = config["timezone"] if config else "UTC"
-            try:
-                import zoneinfo
-                guild_tz = zoneinfo.ZoneInfo(guild_tz_name)
-            except Exception:
-                guild_tz = datetime.timezone.utc
+            if not config:
+                continue
+
+            from bot.utils.formatting import make_block_config
+            from bot.utils.time_blocks import block_to_utc_range
+
+            bc = make_block_config(config)
 
             for sess in sessions:
                 session_date = datetime.date.fromisoformat(sess["date"])
-                cutoff_dt = datetime.datetime.combine(
-                    session_date, datetime.time(), tzinfo=guild_tz
-                ) - datetime.timedelta(hours=sess["rsvp_cutoff_hours"])
+                block_start_utc, _ = block_to_utc_range(
+                    session_date, sess["block"], config["timezone"], bc
+                )
+                cutoff_dt = block_start_utc - datetime.timedelta(
+                    hours=sess["rsvp_cutoff_hours"]
+                )
 
-                now = datetime.datetime.now(guild_tz)
+                now = datetime.datetime.now(datetime.timezone.utc)
                 if now < cutoff_dt:
                     continue
 
@@ -453,41 +457,32 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                         " WHERE id = ?",
                         (sess["session_id"],),
                     )
-                    # Create Discord Event
-                    from bot.utils.formatting import make_block_config
-                    from bot.utils.time_blocks import block_to_utc_range
-
-                    config = await queries.get_guild_config(
-                        bot.db, guild.id
-                    )
-                    if config:
-                        bc = make_block_config(config)
-                        try:
-                            start_dt, end_dt = block_to_utc_range(
-                                session_date,
-                                sess["block"],
-                                config["timezone"],
-                                bc,
-                            )
-                            event = await guild.create_scheduled_event(
-                                name=f"{sess['title']} #{sess['session_number']}",
-                                description="Session confirmed via autopilot",
-                                start_time=start_dt,
-                                end_time=end_dt,
-                                entity_type=discord.EntityType.external,
-                                privacy_level=discord.PrivacyLevel.guild_only,
-                                location="Discord",
-                            )
-                            log.info(
-                                "Created event %d for session %d",
-                                event.id,
-                                sess["session_id"],
-                            )
-                        except Exception:
-                            log.exception(
-                                "Failed to create event for session %d",
-                                sess["session_id"],
-                            )
+                    try:
+                        start_dt, end_dt = block_to_utc_range(
+                            session_date,
+                            sess["block"],
+                            config["timezone"],
+                            bc,
+                        )
+                        event = await guild.create_scheduled_event(
+                            name=f"{sess['title']} #{sess['session_number']}",
+                            description="Session confirmed via autopilot",
+                            start_time=start_dt,
+                            end_time=end_dt,
+                            entity_type=discord.EntityType.external,
+                            privacy_level=discord.PrivacyLevel.guild_only,
+                            location="Discord",
+                        )
+                        log.info(
+                            "Created event %d for session %d",
+                            event.id,
+                            sess["session_id"],
+                        )
+                    except Exception:
+                        log.exception(
+                            "Failed to create event for session %d",
+                            sess["session_id"],
+                        )
 
                     creator = guild.get_member(sess["creator_id"])
                     if creator:
