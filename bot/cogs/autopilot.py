@@ -42,6 +42,14 @@ class SessionConfirmView(discord.ui.View):
         if not session_id:
             await interaction.response.send_message("Session not found.", ephemeral=True)
             return
+        sess = await self.db.fetch_one(
+            "SELECT status FROM sessions WHERE id = ?", (session_id,)
+        )
+        if not sess or sess["status"] != "scheduled":
+            await interaction.response.send_message(
+                "This session is no longer active.", ephemeral=True
+            )
+            return
         await queries.update_confirmation(self.db, session_id, interaction.user.id, "confirmed")
         await interaction.response.send_message("Confirmed! See you there.", ephemeral=True)
 
@@ -57,6 +65,14 @@ class SessionConfirmView(discord.ui.View):
         session_id = self._extract_session_id(interaction.message)
         if not session_id:
             await interaction.response.send_message("Session not found.", ephemeral=True)
+            return
+        sess = await self.db.fetch_one(
+            "SELECT status FROM sessions WHERE id = ?", (session_id,)
+        )
+        if not sess or sess["status"] != "scheduled":
+            await interaction.response.send_message(
+                "This session is no longer active.", ephemeral=True
+            )
             return
         await queries.update_confirmation(self.db, session_id, interaction.user.id, "declined")
         await interaction.response.send_message("Marked as can't make it.", ephemeral=True)
@@ -316,6 +332,41 @@ class BackfillApprovalView(discord.ui.View):
         return None
 
 
+class AdvertiseView(discord.ui.View):
+    """Advertise/Not Now buttons sent to DM after vacancy detected."""
+
+    def __init__(self, bot=None, guild_id: int = 0, campaign_id: int = 0) -> None:
+        super().__init__(timeout=300)
+        self._bot = bot
+        self._guild_id = guild_id
+        self._campaign_id = campaign_id
+
+    @discord.ui.button(
+        label="Advertise",
+        style=discord.ButtonStyle.green,
+        emoji="\U0001f4e2",
+    )
+    async def advertise(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        await interaction.response.send_message(
+            "Posting vacancy to scheduling channel...", ephemeral=True
+        )
+        bot = self._bot or interaction.client
+        await post_backfill(bot, self._guild_id, self._campaign_id)
+        self.stop()
+
+    @discord.ui.button(
+        label="Not Now",
+        style=discord.ButtonStyle.grey,
+    )
+    async def not_now(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        await interaction.response.send_message("OK.", ephemeral=True)
+        self.stop()
+
+
 async def check_vacancy(bot, guild_id: int, campaign_id: int) -> None:
     campaign = await queries.get_campaign(bot.db, campaign_id, guild_id)
     if not campaign or not campaign["auto_confirm"]:
@@ -345,7 +396,8 @@ async def check_vacancy(bot, guild_id: int, campaign_id: int) -> None:
             color=0xF0A020,
         )
         embed.set_footer(text=f"Campaign #{campaign_id}")
-        await creator.send(embed=embed)
+        view = AdvertiseView(bot, guild_id, campaign_id)
+        await creator.send(embed=embed, view=view)
     except discord.HTTPException:
         log.debug("Could not DM creator %d for vacancy", campaign["creator_id"])
 

@@ -34,10 +34,20 @@ CADENCE_LABELS = {"weekly": "Weekly", "biweekly": "Biweekly"}
 MAX_SESSIONS = 52
 
 
-def _next_weekday(weekday: int, after: datetime.date | None = None) -> datetime.date:
+def _next_weekday(
+    weekday: int,
+    after: datetime.date | None = None,
+    cadence: str = "weekly",
+    anchor: datetime.date | None = None,
+) -> datetime.date:
     d = after or datetime.date.today()
     while d.weekday() != weekday:
         d += datetime.timedelta(days=1)
+    if cadence == "biweekly" and anchor:
+        delta = (d - anchor).days
+        remainder = delta % 14
+        if remainder != 0:
+            d += datetime.timedelta(days=14 - remainder)
     return d
 
 
@@ -480,6 +490,16 @@ class CampaignsCog(commands.Cog):
         if rsvp_cutoff is not None and not 1 <= rsvp_cutoff <= 72:
             await interaction.response.send_message(
                 "RSVP cutoff must be 1-72 hours.", ephemeral=True
+            )
+            return
+
+        effective_lead = lead_time if lead_time is not None else campaign["lead_time_days"]
+        effective_cutoff = rsvp_cutoff if rsvp_cutoff is not None else campaign["rsvp_cutoff_hours"]
+        if effective_lead * 24 <= effective_cutoff:
+            await interaction.response.send_message(
+                f"Lead time ({effective_lead}d = {effective_lead * 24}h) must exceed "
+                f"RSVP cutoff ({effective_cutoff}h).",
+                ephemeral=True,
             )
             return
 

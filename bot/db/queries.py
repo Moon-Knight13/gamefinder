@@ -490,7 +490,10 @@ async def add_to_roster(db: Database, guild_id: int, campaign_id: int, user_id: 
     if roster and roster["count"] >= row["player_max"]:
         return False
     await db.execute(
-        "INSERT OR IGNORE INTO campaign_roster (campaign_id, user_id) VALUES (?, ?)",
+        "INSERT INTO campaign_roster (campaign_id, user_id, status)"
+        " VALUES (?, ?, 'active')"
+        " ON CONFLICT (campaign_id, user_id)"
+        " DO UPDATE SET status = 'active'",
         (campaign_id, user_id),
     )
     return True
@@ -530,8 +533,11 @@ VALID_FEATURES = frozenset(
         "auto_events",
         "player_pings",
         "game_preferences",
+        "session_autopilot",
     }
 )
+
+FEATURES_OFF_BY_DEFAULT = frozenset({"session_autopilot"})
 
 VALID_DM_PREF_KEYS = frozenset(
     {
@@ -563,7 +569,7 @@ async def is_feature_enabled(db: Database, guild_id: int, feature: str) -> bool:
         (guild_id, feature),
     )
     if row is None:
-        return True
+        return feature not in FEATURES_OFF_BY_DEFAULT
     return bool(row["enabled"])
 
 
@@ -585,7 +591,10 @@ async def get_all_features(db: Database, guild_id: int) -> dict[str, bool]:
         (guild_id,),
     )
     stored = {r["feature"]: bool(r["enabled"]) for r in rows}
-    return {f: stored.get(f, True) for f in sorted(VALID_FEATURES)}
+    return {
+        f: stored.get(f, f not in FEATURES_OFF_BY_DEFAULT)
+        for f in sorted(VALID_FEATURES)
+    }
 
 
 # --- DM preferences ---
@@ -1101,6 +1110,7 @@ async def get_sessions_at_cutoff(
         " JOIN campaigns c ON s.campaign_id = c.id"
         " WHERE c.guild_id = ? AND c.auto_confirm = 1"
         " AND c.status = 'active' AND s.status = 'scheduled'"
+        " AND s.evaluated = 0"
         " AND EXISTS ("
         "   SELECT 1 FROM session_confirmations sc"
         "   WHERE sc.session_id = s.id"

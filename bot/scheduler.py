@@ -319,9 +319,18 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                     continue
 
                 next_num = campaign["sessions_completed"] + 1
-                from bot.cogs.campaigns import _next_weekday
+                from bot.cogs.campaigns import _session_dates
 
-                next_date = _next_weekday(campaign["day_of_week"])
+                future_dates = _session_dates(
+                    datetime.date.today(),
+                    campaign["day_of_week"],
+                    campaign["cadence"],
+                    2,
+                )
+                if not future_dates:
+                    continue
+                next_date = future_dates[0]
+
                 lead_target = (
                     datetime.date.today()
                     + datetime.timedelta(days=campaign["lead_time_days"])
@@ -408,13 +417,22 @@ async def _session_confirm_check(bot: GameFinder) -> None:
 
             sessions = await queries.get_sessions_at_cutoff(bot.db, guild.id)
 
+            config = await queries.get_guild_config(bot.db, guild.id)
+            guild_tz_name = config["timezone"] if config else "UTC"
+            try:
+                import zoneinfo
+                guild_tz = zoneinfo.ZoneInfo(guild_tz_name)
+            except Exception:
+                guild_tz = datetime.timezone.utc
+
             for sess in sessions:
                 session_date = datetime.date.fromisoformat(sess["date"])
                 cutoff_dt = datetime.datetime.combine(
-                    session_date, datetime.time()
+                    session_date, datetime.time(), tzinfo=guild_tz
                 ) - datetime.timedelta(hours=sess["rsvp_cutoff_hours"])
 
-                if datetime.datetime.now() < cutoff_dt:
+                now = datetime.datetime.now(guild_tz)
+                if now < cutoff_dt:
                     continue
 
                 confs = await queries.get_session_confirmations(
@@ -424,20 +442,62 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                     1 for c in confs if c["status"] == "confirmed"
                 )
 
+                await bot.db.execute(
+                    "UPDATE sessions SET evaluated = 1 WHERE id = ?",
+                    (sess["session_id"],),
+                )
+
                 if confirmed >= sess["player_min"]:
                     await bot.db.execute(
                         "UPDATE sessions SET status = 'completed'"
                         " WHERE id = ?",
                         (sess["session_id"],),
                     )
+                    # Create Discord Event
+                    from bot.utils.formatting import make_block_config
+                    from bot.utils.time_blocks import block_to_utc_range
+
+                    config = await queries.get_guild_config(
+                        bot.db, guild.id
+                    )
+                    if config:
+                        bc = make_block_config(config)
+                        try:
+                            start_dt, end_dt = block_to_utc_range(
+                                session_date,
+                                sess["block"],
+                                config["timezone"],
+                                bc,
+                            )
+                            event = await guild.create_scheduled_event(
+                                name=f"{sess['title']} #{sess['session_number']}",
+                                description="Session confirmed via autopilot",
+                                start_time=start_dt,
+                                end_time=end_dt,
+                                entity_type=discord.EntityType.external,
+                                privacy_level=discord.PrivacyLevel.guild_only,
+                                location="Discord",
+                            )
+                            log.info(
+                                "Created event %d for session %d",
+                                event.id,
+                                sess["session_id"],
+                            )
+                        except Exception:
+                            log.exception(
+                                "Failed to create event for session %d",
+                                sess["session_id"],
+                            )
+
                     creator = guild.get_member(sess["creator_id"])
                     if creator:
                         import contextlib
 
                         with contextlib.suppress(discord.HTTPException):
                             await creator.send(
-                                f"Session **{sess['title']}** #{sess['session_number']} "
-                                f"confirmed! {confirmed}/{sess['player_max']} attending."
+                                f"Session **{sess['title']}** "
+                                f"#{sess['session_number']} confirmed! "
+                                f"{confirmed}/{sess['player_max']} attending."
                             )
                     log.info(
                         "Session %d confirmed: %d/%d",
@@ -509,6 +569,11 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                                 "Could not DM creator %d",
                                 sess["creator_id"],
                             )
+                    await bot.db.execute(
+                        "UPDATE sessions SET status = 'cancelled'"
+                        " WHERE id = ?",
+                        (sess["session_id"],),
+                    )
                     log.info(
                         "Session %d quorum not met: %d/%d, %d alternatives",
                         sess["session_id"],

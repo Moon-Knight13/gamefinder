@@ -233,6 +233,15 @@ class Database:
             """)
             await self._conn.commit()
 
+        # v9: add evaluated flag to sessions
+        sess_cols = await self._conn.execute("PRAGMA table_info(sessions)")
+        sess_col_names = {r[1] for r in await sess_cols.fetchall()}
+        if "evaluated" not in sess_col_names:
+            await self._conn.execute(
+                "ALTER TABLE sessions ADD COLUMN evaluated INTEGER NOT NULL DEFAULT 0"
+            )
+            await self._conn.commit()
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS guilds (
@@ -355,6 +364,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     status TEXT NOT NULL DEFAULT 'scheduled'
         CHECK (status IN ('scheduled', 'cancelled', 'completed')),
     discord_event_id INTEGER,
+    evaluated INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (campaign_id, session_number),
     FOREIGN KEY (campaign_id) REFERENCES campaigns(id)
 );
 
