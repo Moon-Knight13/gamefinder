@@ -316,6 +316,118 @@ class BackfillApprovalView(discord.ui.View):
         return None
 
 
+async def check_vacancy(bot, guild_id: int, campaign_id: int) -> None:
+    campaign = await queries.get_campaign(bot.db, campaign_id, guild_id)
+    if not campaign or not campaign["auto_confirm"]:
+        return
+
+    roster = await queries.get_roster(bot.db, guild_id, campaign_id)
+    active_count = sum(1 for r in roster if r["status"] == "active")
+
+    if active_count >= campaign["player_min"]:
+        return
+
+    guild = next((g for g in bot.guilds if g.id == guild_id), None)
+    if not guild:
+        return
+
+    creator = guild.get_member(campaign["creator_id"])
+    if not creator:
+        return
+
+    try:
+        embed = discord.Embed(
+            title=f"Roster below minimum — {campaign['title']}",
+            description=(
+                f"**{active_count}/{campaign['player_min']}** players. "
+                "Advertise the open seat?"
+            ),
+            color=0xF0A020,
+        )
+        embed.set_footer(text=f"Campaign #{campaign_id}")
+        await creator.send(embed=embed)
+    except discord.HTTPException:
+        log.debug("Could not DM creator %d for vacancy", campaign["creator_id"])
+
+
+async def post_backfill(bot, guild_id: int, campaign_id: int) -> None:
+    from bot.cogs.campaigns import _next_weekday
+
+    campaign = await queries.get_campaign(bot.db, campaign_id, guild_id)
+    if not campaign:
+        return
+
+    config = await queries.get_guild_config(bot.db, guild_id)
+    if not config or not config.get("scheduling_channel_id"):
+        return
+
+    guild = next((g for g in bot.guilds if g.id == guild_id), None)
+    if not guild:
+        return
+
+    channel = guild.get_channel(config["scheduling_channel_id"])
+    if not channel:
+        return
+
+    next_date = _next_weekday(campaign["day_of_week"])
+    available = await queries.get_available_users(
+        bot.db, guild_id, next_date.isoformat(), campaign["block"]
+    )
+    available_ids = {r["user_id"] for r in available}
+
+    roster = await queries.get_roster(bot.db, guild_id, campaign_id)
+    roster_ids = {r["user_id"] for r in roster}
+    candidate_ids = available_ids - roster_ids
+
+    campaign_tags = await queries.get_campaign_tags(bot.db, campaign_id)
+    tag_ids = {t["tag_id"] for t in campaign_tags}
+
+    if tag_ids:
+        matched = set()
+        for uid in candidate_ids:
+            player_tags = await bot.db.fetch_all(
+                "SELECT tag_id FROM player_tags"
+                " WHERE guild_id = ? AND user_id = ?",
+                (guild_id, uid),
+            )
+            player_tag_ids = {r["tag_id"] for r in player_tags}
+            if player_tag_ids & tag_ids:
+                matched.add(uid)
+        candidate_ids = matched
+
+    day_name = [
+        "Monday", "Tuesday", "Wednesday", "Thursday",
+        "Friday", "Saturday", "Sunday",
+    ][campaign["day_of_week"]]
+
+    tag_names = [t["name"] for t in campaign_tags] if campaign_tags else []
+    tag_str = " · ".join(tag_names) if tag_names else "Any"
+
+    slots_needed = campaign["player_min"] - sum(
+        1 for r in roster if r["status"] == "active"
+    )
+
+    embed = discord.Embed(
+        title=f"Player needed — {campaign['title']}",
+        description=(
+            f"Looking for **{slots_needed}** player(s)\n"
+            f"**{day_name}s, {campaign['block'].capitalize()}** · {tag_str}"
+        ),
+        color=0x5865F2,
+    )
+    embed.set_footer(text=f"Campaign #{campaign_id}")
+
+    mentions = []
+    for uid in list(candidate_ids)[:10]:
+        member = guild.get_member(uid)
+        if member:
+            mentions.append(member.mention)
+
+    content = " ".join(mentions) if mentions else None
+    view = BackfillPostView(bot.db)
+    await channel.send(content=content, embed=embed, view=view)
+
+
 class AutopilotCog(commands.Cog):
     def __init__(self, bot: GameFinder) -> None:
         self.bot = bot

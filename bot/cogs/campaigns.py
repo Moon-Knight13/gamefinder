@@ -180,6 +180,14 @@ class RosterView(discord.ui.View):
             await interaction.response.send_message(
                 f"\U0001f44b Left **{campaign['title']}** roster.", ephemeral=True
             )
+            if await queries.is_feature_enabled(
+                self.db, interaction.guild_id, "session_autopilot"
+            ):
+                from bot.cogs.autopilot import check_vacancy
+
+                await check_vacancy(
+                    interaction.client, interaction.guild_id, campaign_id
+                )
         elif action == "spectate":
             await interaction.response.send_message(
                 f"\U0001f440 Watching **{campaign['title']}**. You'll see updates.", ephemeral=True
