@@ -26,6 +26,7 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
     "auto_events": "Auto-create Discord Events at quorum",
     "player_pings": "Ping available players when a game is posted",
     "game_preferences": ("Game preferences — system, tone, setting tags (/available step 1)"),
+    "session_autopilot": "Automated session confirmation and backfill (DMs roster members)",
 }
 
 DM_PREF_DESCRIPTIONS: dict[str, str] = {

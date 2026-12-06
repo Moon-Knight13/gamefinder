@@ -186,6 +186,53 @@ class Database:
             )
             await self._conn.commit()
 
+        # v8: session autopilot — campaign columns + new tables
+        camp_cols = await self._conn.execute("PRAGMA table_info(campaigns)")
+        camp_col_names = {r[1] for r in await camp_cols.fetchall()}
+        if "auto_confirm" not in camp_col_names:
+            await self._conn.execute(
+                "ALTER TABLE campaigns ADD COLUMN auto_confirm INTEGER NOT NULL DEFAULT 0"
+            )
+            await self._conn.execute(
+                "ALTER TABLE campaigns ADD COLUMN lead_time_days INTEGER NOT NULL DEFAULT 7"
+            )
+            await self._conn.execute(
+                "ALTER TABLE campaigns ADD COLUMN rsvp_cutoff_hours INTEGER NOT NULL DEFAULT 24"
+            )
+            await self._conn.commit()
+
+        tables_refresh = await self._conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+        all_tables = {r[0] for r in await tables_refresh.fetchall()}
+        if "session_confirmations" not in all_tables:
+            await self._conn.executescript("""
+                CREATE TABLE IF NOT EXISTS session_confirmations (
+                    session_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending', 'confirmed', 'declined')),
+                    notified_at TEXT,
+                    responded_at TEXT,
+                    PRIMARY KEY (session_id, user_id),
+                    FOREIGN KEY (session_id) REFERENCES sessions(id),
+                    FOREIGN KEY (user_id) REFERENCES users(user_id)
+                );
+                CREATE TABLE IF NOT EXISTS backfill_requests (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    campaign_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending', 'accepted', 'declined')),
+                    requested_at TEXT NOT NULL
+                        DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+                    resolved_at TEXT,
+                    FOREIGN KEY (campaign_id) REFERENCES campaigns(id),
+                    FOREIGN KEY (user_id) REFERENCES users(user_id)
+                );
+            """)
+            await self._conn.commit()
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS guilds (
