@@ -224,7 +224,7 @@ docker compose up -d       # or run via Docker
 
 ## Support & Feedback
 
-Found a bug? Have a feature idea? [Open an issue](https://github.com/Moon-Knight13/gamefinder/issues/new/choose) — templates for bug reports, feature requests, and security vulnerabilities are ready to go.
+Found a bug? Have a feature idea? [Open an issue](https://github.com/Moon-Knight13/gamefinder/issues/new/choose) — templates for bug reports, feature requests, and security vulnerabilities are ready to go. See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
 
 ## Privacy & Security
 
