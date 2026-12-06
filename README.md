@@ -222,6 +222,10 @@ docker compose up -d       # or run via Docker
 
 386 tests: unit, E2E (76 cog handler tests), BDD scenarios, stress tests (50 players, 20 concurrent games).
 
+## Support & Feedback
+
+Found a bug? Have a feature idea? [Open an issue](https://github.com/Moon-Knight13/gamefinder/issues/new/choose) — templates for bug reports, feature requests, and security vulnerabilities are ready to go.
+
 ## Privacy & Security
 
 **[Privacy Policy](docs/PRIVACY_POLICY.md)** — We store Discord user IDs, timezone preferences, and availability blocks. No message content, no emails, no tracking. Data is auto-purged and deletable on request.
