@@ -32,8 +32,14 @@ async def test_update_guild_config_all_unknown_keys(db):
 
 async def test_set_game_event_id(db):
     game_id = await queries.create_game(
-        db, guild_id=1, creator_id=100, title="Test", description="",
-        slot_date="2026-12-01", slot_block="evening", player_cap=5,
+        db,
+        guild_id=1,
+        creator_id=100,
+        title="Test",
+        description="",
+        slot_date="2026-12-01",
+        slot_block="evening",
+        player_cap=5,
     )
     await queries.set_game_event_id(db, game_id, 1, 123456)
     game = await queries.get_game(db, game_id, 1)
@@ -45,8 +51,14 @@ async def test_set_game_event_id(db):
 
 async def test_update_game_no_valid_keys(db):
     game_id = await queries.create_game(
-        db, guild_id=1, creator_id=100, title="Original", description="",
-        slot_date="2026-12-01", slot_block="evening", player_cap=5,
+        db,
+        guild_id=1,
+        creator_id=100,
+        title="Original",
+        description="",
+        slot_date="2026-12-01",
+        slot_block="evening",
+        player_cap=5,
     )
     await queries.update_game(db, game_id, 1, bogus="val")
     game = await queries.get_game(db, game_id, 1)
@@ -55,8 +67,14 @@ async def test_update_game_no_valid_keys(db):
 
 async def test_update_game_empty_kwargs(db):
     game_id = await queries.create_game(
-        db, guild_id=1, creator_id=100, title="Original", description="",
-        slot_date="2026-12-01", slot_block="evening", player_cap=5,
+        db,
+        guild_id=1,
+        creator_id=100,
+        title="Original",
+        description="",
+        slot_date="2026-12-01",
+        slot_block="evening",
+        player_cap=5,
     )
     await queries.update_game(db, game_id, 1)
     game = await queries.get_game(db, game_id, 1)
@@ -68,8 +86,14 @@ async def test_update_game_empty_kwargs(db):
 
 async def test_get_rsvps_returns_ordered(db):
     game_id = await queries.create_game(
-        db, guild_id=1, creator_id=100, title="Test", description="",
-        slot_date="2026-12-01", slot_block="evening", player_cap=5,
+        db,
+        guild_id=1,
+        creator_id=100,
+        title="Test",
+        description="",
+        slot_date="2026-12-01",
+        slot_block="evening",
+        player_cap=5,
     )
     await queries.upsert_rsvp(db, 1, game_id, 200, "going")
     await queries.upsert_rsvp(db, 1, game_id, 201, "maybe")

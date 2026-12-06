@@ -52,12 +52,15 @@ class CogHarness:
         harness.windows = WindowsCog(bot)
 
         from bot.cogs.tags import TagsCog
+
         harness.tags = TagsCog(bot)
 
         from bot.cogs.calendar import CalendarCog
+
         harness.calendar = CalendarCog(bot)
 
         from bot.cogs.settings import SettingsCog
+
         harness.settings = SettingsCog(bot)
 
         return harness

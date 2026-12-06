@@ -13,13 +13,21 @@ GUILD_ID = 1
 
 
 TTRPG_SYSTEMS = [
-    "D&D 5e", "Pathfinder 2e", "Daggerheart",
-    "Call of Cthulhu", "Blades in the Dark", "Mothership",
+    "D&D 5e",
+    "Pathfinder 2e",
+    "Daggerheart",
+    "Call of Cthulhu",
+    "Blades in the Dark",
+    "Mothership",
 ]
 TTRPG_TONES = ["Heroic", "Grimdark", "Horror", "Comedy", "Mystery", "RP-Heavy"]
 TTRPG_SETTINGS = [
-    "High Fantasy", "Sci-Fi", "LOTR", "Star Wars",
-    "Post-Apocalyptic", "Urban Fantasy",
+    "High Fantasy",
+    "Sci-Fi",
+    "LOTR",
+    "Star Wars",
+    "Post-Apocalyptic",
+    "Urban Fantasy",
 ]
 
 
@@ -218,9 +226,11 @@ class Factory:
         if not creator:
             await queries.ensure_user(self.db, uid)
         tag_map: dict[str, dict[str, int]] = {"system": {}, "tone": {}, "setting": {}}
-        for cat, names in [("system", systems or TTRPG_SYSTEMS[:3]),
-                           ("tone", tones or TTRPG_TONES[:3]),
-                           ("setting", settings or TTRPG_SETTINGS[:3])]:
+        for cat, names in [
+            ("system", systems or TTRPG_SYSTEMS[:3]),
+            ("tone", tones or TTRPG_TONES[:3]),
+            ("setting", settings or TTRPG_SETTINGS[:3]),
+        ]:
             for name in names:
                 tid = await queries.create_tag(self.db, self.guild_id, cat, name, uid)
                 if tid:

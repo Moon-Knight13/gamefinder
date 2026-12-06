@@ -44,9 +44,7 @@ class CalendarCog(commands.Cog):
         error: discord.app_commands.AppCommandError,
     ) -> None:
         error_id = make_error_id()
-        log.exception(
-            "Calendar command error [%s]", error_id, exc_info=error
-        )
+        log.exception("Calendar command error [%s]", error_id, exc_info=error)
         await send_safe_error(interaction, error_id)
 
 
@@ -54,18 +52,12 @@ class CalendarCog(commands.Cog):
     name="url",
     description="Subscribe your calendar .ics URL for auto-sync",
 )
-@app_commands.describe(
-    url="Your calendar's secret .ics URL (HTTPS only)"
-)
-async def calendar_sync_url(
-    interaction: discord.Interaction, url: str
-) -> None:
+@app_commands.describe(url="Your calendar's secret .ics URL (HTTPS only)")
+async def calendar_sync_url(interaction: discord.Interaction, url: str) -> None:
     bot = interaction.client
 
     if not validate_ics_url(url):
-        await interaction.response.send_message(
-            "URL must start with `https://`.", ephemeral=True
-        )
+        await interaction.response.send_message("URL must start with `https://`.", ephemeral=True)
         return
 
     await interaction.response.defer(ephemeral=True)
@@ -73,14 +65,10 @@ async def calendar_sync_url(
     try:
         ics_data = await fetch_ics(url)
     except CalendarFetchError as e:
-        await interaction.followup.send(
-            f"Could not fetch calendar: {e}", ephemeral=True
-        )
+        await interaction.followup.send(f"Could not fetch calendar: {e}", ephemeral=True)
         return
 
-    await queries.upsert_subscription(
-        bot.db, interaction.guild_id, interaction.user.id, url
-    )
+    await queries.upsert_subscription(bot.db, interaction.guild_id, interaction.user.id, url)
 
     config = await get_guild_config(bot.db, interaction.guild_id)
     bc = make_block_config(config)
@@ -111,45 +99,32 @@ async def calendar_sync_url(
     )
 
 
-@calendar_group.command(
-    name="stop", description="Stop calendar auto-sync"
-)
+@calendar_group.command(name="stop", description="Stop calendar auto-sync")
 async def calendar_sync_stop(
     interaction: discord.Interaction,
 ) -> None:
     bot = interaction.client
-    sub = await queries.get_subscription(
-        bot.db, interaction.guild_id, interaction.user.id
-    )
+    sub = await queries.get_subscription(bot.db, interaction.guild_id, interaction.user.id)
     if not sub or not sub["enabled"]:
-        await interaction.response.send_message(
-            "No active calendar sync.", ephemeral=True
-        )
+        await interaction.response.send_message("No active calendar sync.", ephemeral=True)
         return
 
-    await queries.disable_subscription(
-        bot.db, interaction.guild_id, interaction.user.id
-    )
+    await queries.disable_subscription(bot.db, interaction.guild_id, interaction.user.id)
     await interaction.response.send_message(
         "Calendar sync paused. Current availability preserved.",
         ephemeral=True,
     )
 
 
-@calendar_group.command(
-    name="status", description="Check calendar sync status"
-)
+@calendar_group.command(name="status", description="Check calendar sync status")
 async def calendar_sync_status(
     interaction: discord.Interaction,
 ) -> None:
     bot = interaction.client
-    sub = await queries.get_subscription(
-        bot.db, interaction.guild_id, interaction.user.id
-    )
+    sub = await queries.get_subscription(bot.db, interaction.guild_id, interaction.user.id)
     if not sub:
         await interaction.response.send_message(
-            "No calendar subscription. "
-            "Use `/calendar-sync url` to set one up.",
+            "No calendar subscription. Use `/calendar-sync url` to set one up.",
             ephemeral=True,
         )
         return

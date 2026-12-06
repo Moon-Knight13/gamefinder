@@ -89,10 +89,9 @@ async def test_bot_global_error_handler_no_leak():
 
     instance = MagicMock()
     instance.tree = mock_tree
-    instance.setup_hook_error_handlers = (
-        __import__("bot.bot", fromlist=["GameFinder"])
-        .GameFinder.setup_hook_error_handlers
-    )
+    instance.setup_hook_error_handlers = __import__(
+        "bot.bot", fromlist=["GameFinder"]
+    ).GameFinder.setup_hook_error_handlers
     await instance.setup_hook_error_handlers(instance)
 
     assert captured_handler is not None
@@ -101,9 +100,7 @@ async def test_bot_global_error_handler_no_leak():
     interaction.command = MagicMock()
     interaction.command.name = "test-cmd"
 
-    error = discord.app_commands.AppCommandError(
-        "UNIQUE constraint failed: guilds.id"
-    )
+    error = discord.app_commands.AppCommandError("UNIQUE constraint failed: guilds.id")
 
     with patch("bot.bot.log") as mock_log:
         await captured_handler(interaction, error)
@@ -127,9 +124,7 @@ async def test_cog_error_handler_no_leak():
     cog = object.__new__(AdminCog)
     interaction = _make_interaction(response_done=False)
 
-    error = discord.app_commands.AppCommandError(
-        "aiosqlite.OperationalError: database is locked"
-    )
+    error = discord.app_commands.AppCommandError("aiosqlite.OperationalError: database is locked")
 
     with patch("bot.cogs.admin.log"):
         await cog.cog_app_command_error(interaction, error)

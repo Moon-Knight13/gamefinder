@@ -28,9 +28,7 @@ log = logging.getLogger(__name__)
 CATALOG_PATH = str(Path(__file__).resolve().parent.parent / "data" / "ttrpg_catalog.json")
 CATALOG = load_catalog(CATALOG_PATH)
 ALIAS_INDEX = build_alias_index(CATALOG)
-ALIAS_INDEX_BY_CAT = {
-    cat: build_alias_index(CATALOG, cat) for cat in ("system", "tone", "setting")
-}
+ALIAS_INDEX_BY_CAT = {cat: build_alias_index(CATALOG, cat) for cat in ("system", "tone", "setting")}
 
 CATEGORY_LABELS = {
     "system": "\U0001f3b2 System",
@@ -125,9 +123,7 @@ class CatalogPickerView(discord.ui.LayoutView):
             catalog_name_set = set(catalog_names[:25])
             custom_in_cat = [n for n in self.selected[cat] if n not in catalog_name_set]
 
-            items.append(discord.ui.TextDisplay(
-                f"**{label}** — {sel_count} selected ▼"
-            ))
+            items.append(discord.ui.TextDisplay(f"**{label}** — {sel_count} selected ▼"))
             items.append(discord.ui.ActionRow(select))
             if custom_in_cat:
                 custom_str = ", ".join(f"**{n}**" for n in sorted(custom_in_cat))
@@ -158,9 +154,9 @@ class CatalogPickerView(discord.ui.LayoutView):
 
         total = sum(len(s) for s in self.selected.values())
         items.append(discord.ui.ActionRow(save_btn, custom_btn, cancel_btn))
-        items.append(discord.ui.TextDisplay(
-            f"*{total} selected · + Custom for tags not in catalog*"
-        ))
+        items.append(
+            discord.ui.TextDisplay(f"*{total} selected · + Custom for tags not in catalog*")
+        )
 
         c = discord.ui.Container(*items, accent_colour=discord.Colour.blurple())
         self.add_item(c)
@@ -171,6 +167,7 @@ class CatalogPickerView(discord.ui.LayoutView):
             self.selected[category] = set(values)
             await self.build()
             await interaction.response.edit_message(view=self)
+
         return callback
 
     async def _on_save(self, interaction: discord.Interaction) -> None:
@@ -181,22 +178,22 @@ class CatalogPickerView(discord.ui.LayoutView):
 
             for name in self.selected[cat]:
                 if name.lower() not in existing_names:
-                    tid = await queries.create_tag(
-                        self.db, self.guild_id, cat, name, self.user_id
-                    )
+                    tid = await queries.create_tag(self.db, self.guild_id, cat, name, self.user_id)
                     if tid:
                         created += 1
 
         total = sum(len(s) for s in self.selected.values())
         done_view = discord.ui.LayoutView()
-        done_view.add_item(discord.ui.Container(
-            discord.ui.TextDisplay(
-                f"✅ **Saved {created} new tags** ({total} total).\n"
-                f"Players will see these in `/available`.\n"
-                f"Use `/tags list` to review, `/tags add` or `/tags remove` to adjust."
-            ),
-            accent_colour=discord.Colour.green(),
-        ))
+        done_view.add_item(
+            discord.ui.Container(
+                discord.ui.TextDisplay(
+                    f"✅ **Saved {created} new tags** ({total} total).\n"
+                    f"Players will see these in `/available`.\n"
+                    f"Use `/tags list` to review, `/tags add` or `/tags remove` to adjust."
+                ),
+                accent_colour=discord.Colour.green(),
+            )
+        )
         await interaction.response.edit_message(view=done_view)
         self.stop()
 
@@ -205,9 +202,11 @@ class CatalogPickerView(discord.ui.LayoutView):
 
     async def _on_cancel(self, interaction: discord.Interaction) -> None:
         cancel_view = discord.ui.LayoutView()
-        cancel_view.add_item(discord.ui.Container(
-            discord.ui.TextDisplay("Cancelled."),
-        ))
+        cancel_view.add_item(
+            discord.ui.Container(
+                discord.ui.TextDisplay("Cancelled."),
+            )
+        )
         await interaction.response.edit_message(view=cancel_view)
         self.stop()
 
@@ -238,9 +237,10 @@ class AdminAddTagModal(discord.ui.Modal, title="Add a custom tag"):
             await interaction.response.send_message("Name cannot be empty.", ephemeral=True)
             return
 
-        existing = [t["name"] for t in await queries.get_tags(
-            self.picker_view.db, self.picker_view.guild_id, cat
-        )]
+        existing = [
+            t["name"]
+            for t in await queries.get_tags(self.picker_view.db, self.picker_view.guild_id, cat)
+        ]
         catalog_names = get_catalog_names(CATALOG, cat)
         cat_aliases = ALIAS_INDEX_BY_CAT.get(cat, {})
         match_name, score = find_tag_match(name, existing, catalog_names, cat_aliases)
@@ -328,9 +328,7 @@ async def tags_add(
     existing = [t["name"] for t in await queries.get_tags(bot.db, interaction.guild_id, cat)]
     catalog_names = get_catalog_names(CATALOG, cat)
     cat_aliases = ALIAS_INDEX_BY_CAT.get(cat, {})
-    match_name, score = find_tag_match(
-        name, existing, catalog_names, cat_aliases
-    )
+    match_name, score = find_tag_match(name, existing, catalog_names, cat_aliases)
 
     max_tags = queries.MAX_TAGS_PER_CATEGORY
     if match_name and score >= MATCH_THRESHOLD:
@@ -345,7 +343,7 @@ async def tags_add(
         )
         if tid:
             await interaction.response.send_message(
-                f"Created **{match_name}** (matched from \"{name}\").",
+                f'Created **{match_name}** (matched from "{name}").',
                 ephemeral=True,
             )
         else:
@@ -358,22 +356,18 @@ async def tags_add(
     if match_name and score >= SUGGEST_THRESHOLD:
         await interaction.response.send_message(
             f"Did you mean **{match_name}**? Run `/tags add` again with that name, "
-            f"or use the exact name \"{name}\" if it's intentionally different.",
+            f'or use the exact name "{name}" if it\'s intentionally different.',
             ephemeral=True,
         )
         return
 
-    tid = await queries.create_tag(
-        bot.db, interaction.guild_id, cat, name, interaction.user.id
-    )
+    tid = await queries.create_tag(bot.db, interaction.guild_id, cat, name, interaction.user.id)
     if tid:
         await interaction.response.send_message(
             f"Created **{name}** in {CATEGORY_LABELS[cat]}.", ephemeral=True
         )
     else:
-        existing_match = next(
-            (n for n in existing if n.lower() == name.lower()), None
-        )
+        existing_match = next((n for n in existing if n.lower() == name.lower()), None)
         if existing_match:
             await interaction.response.send_message(
                 f"**{existing_match}** already exists.", ephemeral=True
@@ -424,9 +418,7 @@ async def tags_rename(interaction: discord.Interaction, tag_id: int, name: str) 
     existing = [t["name"] for t in await queries.get_tags(bot.db, interaction.guild_id, cat)]
     catalog_names = get_catalog_names(CATALOG, cat)
     cat_aliases = ALIAS_INDEX_BY_CAT.get(cat, {})
-    match_name, score = find_tag_match(
-        name, existing, catalog_names, cat_aliases
-    )
+    match_name, score = find_tag_match(name, existing, catalog_names, cat_aliases)
 
     if match_name and score >= MATCH_THRESHOLD and match_name.lower() != tag["name"].lower():
         if match_name.lower() in {n.lower() for n in existing}:

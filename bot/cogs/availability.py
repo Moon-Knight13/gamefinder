@@ -177,9 +177,7 @@ class CalendarGrid(discord.ui.LayoutView):
             accent_colour=discord.Colour.green(),
         )
 
-        prefs_enabled = await queries.is_feature_enabled(
-            self.db, self.guild_id, "game_preferences"
-        )
+        prefs_enabled = await queries.is_feature_enabled(self.db, self.guild_id, "game_preferences")
 
         # Container 2: 3 days + action select + nav
         nav_buttons = [prev_btn, next_btn, sync_btn, clear_btn]
@@ -193,9 +191,7 @@ class CalendarGrid(discord.ui.LayoutView):
             discord.ui.ActionRow(*nav_buttons),
         ]
         c2_items.append(
-            discord.ui.TextDisplay(
-                f"*Taps auto-save · {week_count} this week · {total} total*"
-            )
+            discord.ui.TextDisplay(f"*Taps auto-save · {week_count} this week · {total} total*")
         )
         c2 = discord.ui.Container(*c2_items)
 
@@ -235,27 +231,44 @@ class CalendarGrid(discord.ui.LayoutView):
         async def callback(interaction: discord.Interaction) -> None:
             if is_on:
                 source = await queries.get_availability_source(
-                    self.db, self.guild_id, self.user_id,
-                    date_str, block,
+                    self.db,
+                    self.guild_id,
+                    self.user_id,
+                    date_str,
+                    block,
                 )
                 if source == "calendar":
                     await queries.delete_calendar_availability(
-                        self.db, self.guild_id, self.user_id,
-                        date_str, block,
+                        self.db,
+                        self.guild_id,
+                        self.user_id,
+                        date_str,
+                        block,
                     )
                     await queries.upsert_availability_with_source(
-                        self.db, self.guild_id, self.user_id,
-                        date_str, block, "suppressed",
+                        self.db,
+                        self.guild_id,
+                        self.user_id,
+                        date_str,
+                        block,
+                        "suppressed",
                     )
                 else:
                     await queries.delete_availability(
-                        self.db, self.guild_id, self.user_id,
-                        date_str, block,
+                        self.db,
+                        self.guild_id,
+                        self.user_id,
+                        date_str,
+                        block,
                     )
             else:
                 await queries.upsert_availability_with_source(
-                    self.db, self.guild_id, self.user_id,
-                    date_str, block, "manual",
+                    self.db,
+                    self.guild_id,
+                    self.user_id,
+                    date_str,
+                    block,
+                    "manual",
                 )
             await self.build()
             await interaction.response.edit_message(view=self)
@@ -283,9 +296,7 @@ class CalendarGrid(discord.ui.LayoutView):
             (today + datetime.timedelta(days=180)).isoformat(),
         )
         self.available = {
-            (r["date"], r["block"])
-            for r in all_rows
-            if r.get("source") != "suppressed"
+            (r["date"], r["block"]) for r in all_rows if r.get("source") != "suppressed"
         }
         recurring_rows = await queries.get_user_recurring(self.db, self.guild_id, self.user_id)
         self.recurring = {(r["weekday"], r["block"]) for r in recurring_rows}
@@ -307,9 +318,7 @@ class CalendarGrid(discord.ui.LayoutView):
         await interaction.response.edit_message(view=self)
 
     async def _sync_calendar(self, interaction: discord.Interaction) -> None:
-        sub = await queries.get_subscription(
-            self.db, self.guild_id, self.user_id
-        )
+        sub = await queries.get_subscription(self.db, self.guild_id, self.user_id)
         if not sub or not sub["enabled"]:
             await interaction.response.send_message(
                 "\U0001f4c5 No calendar subscription.\n"
@@ -330,9 +339,7 @@ class CalendarGrid(discord.ui.LayoutView):
         try:
             ics_data = await fetch_ics(sub["url"])
         except CalendarFetchError as e:
-            await interaction.followup.send(
-                f"Fetch failed: {e}", ephemeral=True
-            )
+            await interaction.followup.send(f"Fetch failed: {e}", ephemeral=True)
             return
 
         config = await get_guild_config(self.db, self.guild_id)
@@ -340,21 +347,23 @@ class CalendarGrid(discord.ui.LayoutView):
         forecast = config["forecast_weeks"] * 7
 
         result = await sync_calendar(
-            self.db, self.guild_id, self.user_id,
-            ics_data, config["timezone"], bc,
+            self.db,
+            self.guild_id,
+            self.user_id,
+            ics_data,
+            config["timezone"],
+            bc,
             forecast_days=forecast,
         )
 
         import datetime
+
         now = datetime.datetime.now(datetime.UTC).isoformat()
-        await queries.update_subscription_status(
-            self.db, self.guild_id, self.user_id, now, None
-        )
+        await queries.update_subscription_status(self.db, self.guild_id, self.user_id, now, None)
 
         await self.build()
         await interaction.followup.send(
-            f"\U0001f4c5 Synced: {result.blocks_synced} free, "
-            f"{result.blocks_busy} busy.",
+            f"\U0001f4c5 Synced: {result.blocks_synced} free, {result.blocks_busy} busy.",
             ephemeral=True,
         )
 
@@ -363,9 +372,7 @@ class CalendarGrid(discord.ui.LayoutView):
             await self.build()
             await inter.response.edit_message(view=self)
 
-        picker = PreferencePickerView(
-            self.db, self.guild_id, self.user_id, back_to_calendar
-        )
+        picker = PreferencePickerView(self.db, self.guild_id, self.user_id, back_to_calendar)
         await picker.build()
         await interaction.response.edit_message(view=picker)
 
@@ -727,9 +734,7 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
         existing_names = [t["name"] for t in existing_tags]
         catalog_names = get_catalog_names(CATALOG, cat)
         cat_aliases = ALIAS_INDEX_BY_CAT.get(cat, {})
-        match_name, score = find_tag_match(
-            name, existing_names, catalog_names, cat_aliases
-        )
+        match_name, score = find_tag_match(name, existing_names, catalog_names, cat_aliases)
 
         if match_name and score >= MATCH_THRESHOLD:
             tag = next((t for t in existing_tags if t["name"].lower() == match_name.lower()), None)
@@ -741,8 +746,12 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
                     self.picker_view.selected.add(tid)
                 else:
                     tag = next(
-                        (t for t in await queries.get_tags(db, guild_id, cat)
-                         if t["name"].lower() == match_name.lower()), None
+                        (
+                            t
+                            for t in await queries.get_tags(db, guild_id, cat)
+                            if t["name"].lower() == match_name.lower()
+                        ),
+                        None,
                     )
                     if tag:
                         self.picker_view.selected.add(tag["id"])
@@ -762,8 +771,12 @@ class AddTagModal(discord.ui.Modal, title="Add a game preference"):
             self.picker_view.selected.add(tid)
         else:
             tag = next(
-                (t for t in await queries.get_tags(db, guild_id, cat)
-                 if t["name"].lower() == name.lower()), None
+                (
+                    t
+                    for t in await queries.get_tags(db, guild_id, cat)
+                    if t["name"].lower() == name.lower()
+                ),
+                None,
             )
             if tag:
                 self.picker_view.selected.add(tag["id"])
@@ -807,9 +820,7 @@ class PreferencePickerView(discord.ui.LayoutView):
             tags = await queries.get_tags(self.db, self.guild_id, cat)
             label = CATEGORY_LABELS[cat]
             if not tags:
-                items.append(
-                    discord.ui.TextDisplay(f"{label} — *none yet, use + Add*")
-                )
+                items.append(discord.ui.TextDisplay(f"{label} — *none yet, use + Add*"))
                 continue
 
             options = []
@@ -832,9 +843,7 @@ class PreferencePickerView(discord.ui.LayoutView):
                 options=options,
             )
             select.callback = self._make_select_callback(cat, tags[:25])
-            items.append(discord.ui.TextDisplay(
-                f"**{label}** — {sel_in_cat}/{len(tags)} selected"
-            ))
+            items.append(discord.ui.TextDisplay(f"**{label}** — {sel_in_cat}/{len(tags)} selected"))
             items.append(discord.ui.ActionRow(select))
 
         next_btn = discord.ui.Button(
@@ -860,9 +869,7 @@ class PreferencePickerView(discord.ui.LayoutView):
 
         sel_count = len(self.selected)
         items.append(discord.ui.ActionRow(next_btn, add_btn, skip_btn))
-        items.append(
-            discord.ui.TextDisplay(f"*{sel_count} selected*")
-        )
+        items.append(discord.ui.TextDisplay(f"*{sel_count} selected*"))
 
         c = discord.ui.Container(*items, accent_colour=discord.Colour.blurple())
         self.add_item(c)
@@ -876,24 +883,19 @@ class PreferencePickerView(discord.ui.LayoutView):
             self.selected |= selected_ids
             await self.build()
             await interaction.response.edit_message(view=self)
+
         return callback
 
     async def _on_next(self, interaction: discord.Interaction) -> None:
-        await queries.set_player_tags(
-            self.db, self.guild_id, self.user_id, list(self.selected)
-        )
-        await queries.set_dm_pref(
-            self.db, self.guild_id, self.user_id, "prefs_prompted", "1"
-        )
+        await queries.set_player_tags(self.db, self.guild_id, self.user_id, list(self.selected))
+        await queries.set_dm_pref(self.db, self.guild_id, self.user_id, "prefs_prompted", "1")
         await self.on_done(interaction)
 
     async def _on_add(self, interaction: discord.Interaction) -> None:
         await interaction.response.send_modal(AddTagModal(self))
 
     async def _on_skip(self, interaction: discord.Interaction) -> None:
-        await queries.set_dm_pref(
-            self.db, self.guild_id, self.user_id, "prefs_prompted", "1"
-        )
+        await queries.set_dm_pref(self.db, self.guild_id, self.user_id, "prefs_prompted", "1")
         await self.on_done(interaction)
 
 
@@ -914,6 +916,7 @@ class AvailabilityCog(commands.Cog):
         prompted = await queries.get_dm_pref(db, guild_id, user_id, "prefs_prompted")
 
         if prefs_enabled and prompted is None:
+
             async def show_calendar(inter: discord.Interaction) -> None:
                 view = CalendarGrid(db=db, guild_id=guild_id, user_id=user_id)
                 await view.build()
@@ -983,18 +986,14 @@ class AvailabilityCog(commands.Cog):
         self, interaction: discord.Interaction, file: discord.Attachment
     ) -> None:
         if not file.filename.endswith(".ics"):
-            await interaction.response.send_message(
-                "Please attach an .ics file.", ephemeral=True
-            )
+            await interaction.response.send_message("Please attach an .ics file.", ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True)
         data = await file.read()
 
         from bot.utils.calendar_sync import sync_calendar
 
-        config = await get_guild_config(
-            self.bot.db, interaction.guild_id
-        )
+        config = await get_guild_config(self.bot.db, interaction.guild_id)
         bc = make_block_config(config)
         forecast = config["forecast_weeks"] * 7
 
@@ -1008,10 +1007,10 @@ class AvailabilityCog(commands.Cog):
             forecast_days=forecast,
         )
         await interaction.followup.send(
-            f"Imported: {result.blocks_synced} free blocks, "
-            f"{result.blocks_busy} busy.",
+            f"Imported: {result.blocks_synced} free blocks, {result.blocks_busy} busy.",
             ephemeral=True,
         )
+
 
 async def setup(bot: GameFinder) -> None:
     await bot.add_cog(AvailabilityCog(bot))

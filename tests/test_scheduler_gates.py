@@ -57,11 +57,12 @@ async def test_purge_runs_when_availability_enabled(guild_db):
     guild = _make_guild(GUILD_ID)
     bot = _make_bot(guild_db, [guild])
 
-    with patch.object(
-        queries, "get_guild_config", new_callable=AsyncMock, return_value={"id": 1}
-    ), patch.object(
-        queries, "purge_stale_availability", new_callable=AsyncMock, return_value=0
-    ) as mock_purge:
+    with (
+        patch.object(queries, "get_guild_config", new_callable=AsyncMock, return_value={"id": 1}),
+        patch.object(
+            queries, "purge_stale_availability", new_callable=AsyncMock, return_value=0
+        ) as mock_purge,
+    ):
         await _purge_stale_availability(bot)
         mock_purge.assert_called_once()
 
@@ -83,9 +84,7 @@ async def test_reminders_run_when_enabled(guild_db):
     guild = _make_guild(GUILD_ID)
     bot = _make_bot(guild_db, [guild])
 
-    with patch.object(
-        queries, "list_games", new_callable=AsyncMock, return_value=[]
-    ) as mock_lg:
+    with patch.object(queries, "list_games", new_callable=AsyncMock, return_value=[]) as mock_lg:
         await _game_reminders(bot)
         assert mock_lg.call_count >= 1
 

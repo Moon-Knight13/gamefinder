@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 def _normalize_tag_name(name: str) -> str:
     import re
+
     s = name.lower()
     s = s.replace("&", "n").replace("'", "")
     s = re.sub(r"[^a-z0-9]", "", s)
@@ -38,6 +39,7 @@ def find_near_duplicates(tags: list[dict]) -> list[tuple[dict, dict]]:
                 if _normalize_tag_name(a["name"]) == _normalize_tag_name(b["name"]):
                     dupes.append((a, b))
     return dupes
+
 
 log = logging.getLogger(__name__)
 
@@ -166,6 +168,7 @@ class AdminCog(commands.Cog):
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
         from bot.utils.timezone import timezone_autocomplete
+
         return await timezone_autocomplete(interaction, current)
 
     @app_commands.command(name="nudge", description="Prompt members to submit availability")
@@ -314,9 +317,7 @@ class AdminCog(commands.Cog):
             top = stats["top_windows"][:3]
             lines = []
             for w in top:
-                lines.append(
-                    f"• **{w['count']}** players — {w['date']} {w['block'].capitalize()}"
-                )
+                lines.append(f"• **{w['count']}** players — {w['date']} {w['block'].capitalize()}")
             embed.add_field(
                 name="\U0001f525 Best Windows",
                 value="\n".join(lines),
@@ -327,9 +328,7 @@ class AdminCog(commands.Cog):
         if games:
             game_lines = []
             for g in games[:3]:
-                counts = await queries.get_rsvp_counts(
-                    self.bot.db, guild_id, g["id"]
-                )
+                counts = await queries.get_rsvp_counts(self.bot.db, guild_id, g["id"])
                 going = counts.get("going", 0)
                 game_lines.append(
                     f"• **{g['title']}** — {g['slot_date']} (✅ {going}/{g['player_cap']})"
@@ -532,8 +531,7 @@ class AdminCog(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
         log.info(
-            "Removed from guild %s (%d) — scheduling data deletion in 30 days",
-            guild.name, guild.id
+            "Removed from guild %s (%d) — scheduling data deletion in 30 days", guild.name, guild.id
         )
         if hasattr(self.bot, "_scheduler"):
             from apscheduler.triggers.date import DateTrigger

@@ -369,9 +369,7 @@ class GamesCog(commands.Cog):
                         game_tag_ids.append(tid)
                         tag_names.append(val)
         if game_tag_ids:
-            await queries.set_game_tags(
-                self.bot.db, game_id, game_tag_ids, interaction.guild_id
-            )
+            await queries.set_game_tags(self.bot.db, game_id, game_tag_ids, interaction.guild_id)
 
         when_str = slot_to_discord_time(date, block.value, config["timezone"], bc)
 
@@ -445,9 +443,7 @@ class GamesCog(commands.Cog):
         catalog_names = get_catalog_names(CATALOG, category)
         combined = list(dict.fromkeys(guild_names + catalog_names))
         return [
-            app_commands.Choice(name=n, value=n)
-            for n in combined
-            if current.lower() in n.lower()
+            app_commands.Choice(name=n, value=n) for n in combined if current.lower() in n.lower()
         ][:25]
 
     @game_create.autocomplete("system")

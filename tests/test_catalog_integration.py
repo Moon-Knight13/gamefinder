@@ -24,9 +24,7 @@ def test_catalog_no_duplicate_aliases():
             canonical = entry["name"]
             key = canonical.strip().lower()
             if key in seen:
-                pytest.fail(
-                    f"Duplicate canonical in {category}: '{canonical}' vs '{seen[key]}'"
-                )
+                pytest.fail(f"Duplicate canonical in {category}: '{canonical}' vs '{seen[key]}'")
             seen[key] = canonical
             for alias in entry.get("aliases", []):
                 akey = alias.strip().lower()

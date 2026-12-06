@@ -1,6 +1,5 @@
 """E2E tests for /available, /available-quick, /available-clear, feature gates."""
 
-
 import pytest
 
 from bot.cogs.availability import CalendarGrid, PreferencePickerView

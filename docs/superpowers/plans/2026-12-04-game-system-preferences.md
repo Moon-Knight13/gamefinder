@@ -67,12 +67,14 @@ GUILD = 1
 USER_A = 100
 USER_B = 101
 
+
 @pytest.fixture
 async def seeded_db(db):
     await queries.ensure_guild(db, GUILD)
     await queries.ensure_user(db, USER_A)
     await queries.ensure_user(db, USER_B)
     return db
+
 
 async def test_create_tag(seeded_db):
     tid = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
@@ -82,12 +84,14 @@ async def test_create_tag(seeded_db):
     assert tags[0]["name"] == "D&D 5e"
     assert tags[0]["category"] == "system"
 
+
 async def test_duplicate_tag_name_same_category_ignored(seeded_db):
     await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
     tid2 = await queries.create_tag(seeded_db, GUILD, "system", "d&d 5e", USER_B)
     assert tid2 is None
     tags = await queries.get_tags(seeded_db, GUILD, "system")
     assert len(tags) == 1
+
 
 async def test_same_name_different_categories_allowed(seeded_db):
     t1 = await queries.create_tag(seeded_db, GUILD, "tone", "Horror", USER_A)
@@ -100,6 +104,7 @@ async def test_same_name_different_categories_allowed(seeded_db):
     assert len(tones) == 1
     assert len(settings) == 1
 
+
 async def test_guild_isolation(seeded_db):
     await queries.ensure_guild(seeded_db, 2)
     await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
@@ -108,6 +113,7 @@ async def test_guild_isolation(seeded_db):
     g2 = await queries.get_tags(seeded_db, 2, "system")
     assert len(g1) == 1
     assert len(g2) == 1
+
 
 async def test_tags_sorted_by_popularity(seeded_db):
     t1 = await queries.create_tag(seeded_db, GUILD, "system", "Mothership", USER_A)
@@ -118,6 +124,7 @@ async def test_tags_sorted_by_popularity(seeded_db):
     assert tags[0]["name"] == "D&D 5e"
     assert tags[0]["member_count"] == 2
 
+
 async def test_max_50_tags_per_category(seeded_db):
     for i in range(50):
         await queries.create_tag(seeded_db, GUILD, "system", f"System {i}", USER_A)
@@ -126,6 +133,7 @@ async def test_max_50_tags_per_category(seeded_db):
     # Other category still has room
     result2 = await queries.create_tag(seeded_db, GUILD, "tone", "Heroic", USER_A)
     assert result2 is not None
+
 
 async def test_delete_tag_cascades(seeded_db):
     tid = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
@@ -136,11 +144,13 @@ async def test_delete_tag_cascades(seeded_db):
     prefs = await queries.get_player_tags(seeded_db, GUILD, USER_A)
     assert len(prefs) == 0
 
+
 async def test_rename_tag(seeded_db):
     tid = await queries.create_tag(seeded_db, GUILD, "system", "DnD 5e", USER_A)
     await queries.rename_tag(seeded_db, GUILD, tid, "D&D 5e")
     tags = await queries.get_tags(seeded_db, GUILD, "system")
     assert tags[0]["name"] == "D&D 5e"
+
 
 async def test_get_all_tags(seeded_db):
     await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
@@ -188,6 +198,7 @@ async def test_set_and_get_player_tags(seeded_db):
     categories = {p["category"] for p in prefs}
     assert categories == {"system", "tone"}
 
+
 async def test_set_player_tags_replaces_all(seeded_db):
     s1 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
     s2 = await queries.create_tag(seeded_db, GUILD, "system", "Daggerheart", USER_A)
@@ -198,11 +209,13 @@ async def test_set_player_tags_replaces_all(seeded_db):
     assert len(prefs) == 1
     assert prefs[0]["name"] == "Daggerheart"
 
+
 async def test_has_player_tags(seeded_db):
     assert not await queries.has_player_tags(seeded_db, GUILD, USER_A)
     s1 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
     await queries.set_player_tags(seeded_db, GUILD, USER_A, [s1])
     assert await queries.has_player_tags(seeded_db, GUILD, USER_A)
+
 
 async def test_max_25_picks_per_category(seeded_db):
     ids = []
@@ -237,9 +250,7 @@ async def test_get_window_tag_breakdown(seeded_db):
     await queries.set_player_tags(seeded_db, GUILD, USER_B, [])  # no pref
     await queries.upsert_availability(seeded_db, GUILD, USER_A, "2026-12-13", "evening")
     await queries.upsert_availability(seeded_db, GUILD, USER_B, "2026-12-13", "evening")
-    breakdown = await queries.get_window_tag_breakdown(
-        seeded_db, GUILD, "2026-12-13", "2026-12-13"
-    )
+    breakdown = await queries.get_window_tag_breakdown(seeded_db, GUILD, "2026-12-13", "2026-12-13")
     # Rows: {date, block, user_id, tag_name (or None), category (or None)}
     tagged = [r for r in breakdown if r["tag_name"] is not None]
     no_pref = [r for r in breakdown if r["tag_name"] is None]
@@ -247,6 +258,7 @@ async def test_get_window_tag_breakdown(seeded_db):
     assert len(no_pref) == 1  # USER_B
     categories = {r["category"] for r in tagged}
     assert categories == {"system", "tone"}
+
 
 async def test_get_slot_tag_breakdown(seeded_db):
     s1 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
@@ -280,6 +292,7 @@ async def test_set_and_get_game_tags(seeded_db):
     names = {t["name"] for t in tags}
     assert names == {"D&D 5e", "Heroic"}
 
+
 async def test_set_and_get_campaign_tags(seeded_db):
     s1 = await queries.create_tag(seeded_db, GUILD, "system", "Daggerheart", USER_A)
     w1 = await queries.create_tag(seeded_db, GUILD, "setting", "High Fantasy", USER_A)
@@ -290,6 +303,7 @@ async def test_set_and_get_campaign_tags(seeded_db):
     tags = await queries.get_campaign_tags(seeded_db, cid)
     names = {t["name"] for t in tags}
     assert names == {"Daggerheart", "High Fantasy"}
+
 
 async def test_delete_tag_clears_game_link(seeded_db):
     s1 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
@@ -420,6 +434,7 @@ git commit -m "feat: 3-dimension preference pills in /available flow"
 ```python
 from bot.cogs.windows import format_tag_breakdown, format_slot_demand
 
+
 def test_format_tag_breakdown_basic():
     rows = [
         {"user_id": 1, "tag_name": "D&D 5e", "category": "system"},
@@ -431,9 +446,11 @@ def test_format_tag_breakdown_basic():
     assert "D&D 5e ×2" in result
     assert "Heroic ×1" in result
 
+
 def test_format_tag_breakdown_empty():
     result = format_tag_breakdown([])
     assert result == ""
+
 
 def test_format_tag_breakdown_all_no_pref():
     rows = [
@@ -442,6 +459,7 @@ def test_format_tag_breakdown_all_no_pref():
     ]
     result = format_tag_breakdown(rows)
     assert result == ""
+
 
 def test_format_slot_demand():
     rows = [
@@ -531,15 +549,17 @@ git commit -m "feat: 3-dimension tag demand in /windows and /whofree"
 ```python
 from bot.cogs.games import sort_notification_targets
 
+
 async def test_notification_priority(seeded_db):
     s1 = await queries.create_tag(seeded_db, GUILD, "system", "D&D 5e", USER_A)
     t1 = await queries.create_tag(seeded_db, GUILD, "tone", "Heroic", USER_A)
     await queries.set_player_tags(seeded_db, GUILD, USER_A, [s1, t1])  # wants D&D + Heroic
-    await queries.set_player_tags(seeded_db, GUILD, USER_B, [])         # no pref
+    await queries.set_player_tags(seeded_db, GUILD, USER_B, [])  # no pref
     available = [USER_A, USER_B]
     ordered = await sort_notification_targets(seeded_db, GUILD, available, [s1, t1])
     assert ordered[0] == USER_A  # matches tags = first
     assert ordered[1] == USER_B  # no pref = second
+
 
 async def test_notification_no_tags(seeded_db):
     available = [USER_A, USER_B]
@@ -603,6 +623,7 @@ git commit -m "feat: 3-dimension tags on games/campaigns + targeted notification
 ```python
 from bot.cogs.admin import find_near_duplicates
 
+
 def test_find_near_duplicates():
     tags = [
         {"id": 1, "name": "D&D 5e", "category": "system"},
@@ -613,6 +634,7 @@ def test_find_near_duplicates():
     assert len(dupes) == 1
     assert {dupes[0][0]["id"], dupes[0][1]["id"]} == {1, 2}
 
+
 def test_no_cross_category_duplicates():
     tags = [
         {"id": 1, "name": "Horror", "category": "tone"},
@@ -620,6 +642,7 @@ def test_no_cross_category_duplicates():
     ]
     dupes = find_near_duplicates(tags)
     assert len(dupes) == 0  # different categories = not duplicates
+
 
 def test_no_false_positives():
     tags = [

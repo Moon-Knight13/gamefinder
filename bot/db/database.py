@@ -93,9 +93,7 @@ class Database:
             await self._conn.execute("ALTER TABLE guilds ADD COLUMN widget_channel_id INTEGER")
             await self._conn.commit()
         # v5: guild_features and dm_preferences tables
-        tables = await self._conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        )
+        tables = await self._conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         table_names = {r[0] for r in await tables.fetchall()}
         if "guild_features" not in table_names:
             await self._conn.executescript("""

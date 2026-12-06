@@ -19,9 +19,7 @@ async def guild_db(db):
 
 
 async def test_feature_tables_created(db):
-    rows = await db.fetch_all(
-        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name", ()
-    )
+    rows = await db.fetch_all("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name", ())
     names = [r["name"] for r in rows]
     assert "guild_features" in names
     assert "dm_preferences" in names

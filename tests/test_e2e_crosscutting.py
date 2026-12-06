@@ -62,9 +62,7 @@ async def test_games_isolated(isolated):
 
 
 async def test_calendar_sub_isolated(isolated):
-    await queries.upsert_subscription(
-        isolated.db, GUILD_A, USER, "https://example.com/cal.ics"
-    )
+    await queries.upsert_subscription(isolated.db, GUILD_A, USER, "https://example.com/cal.ics")
     inter = isolated.interaction(GUILD_B, USER)
     await calendar_sync_status.callback(inter)
     assert "No calendar subscription" in inter.response.last_send["content"]
@@ -100,6 +98,6 @@ async def test_all_gated_commands_reject_when_disabled(harness):
             await cmd.callback(cog, inter, day="2026-12-20", block=MockChoice("Morning", "morning"))
         else:
             await cmd.callback(cog, inter)
-        assert "disabled" in inter.response.last_send["content"].lower(), (
-            f"/{cmd_name} should reject when feature disabled"
-        )
+        assert (
+            "disabled" in inter.response.last_send["content"].lower()
+        ), f"/{cmd_name} should reject when feature disabled"
