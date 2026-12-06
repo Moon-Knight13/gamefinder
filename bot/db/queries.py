@@ -490,7 +490,10 @@ async def add_to_roster(db: Database, guild_id: int, campaign_id: int, user_id: 
     if roster and roster["count"] >= row["player_max"]:
         return False
     await db.execute(
-        "INSERT OR IGNORE INTO campaign_roster (campaign_id, user_id) VALUES (?, ?)",
+        "INSERT INTO campaign_roster (campaign_id, user_id, status)"
+        " VALUES (?, ?, 'active')"
+        " ON CONFLICT (campaign_id, user_id)"
+        " DO UPDATE SET status = 'active'",
         (campaign_id, user_id),
     )
     return True
@@ -530,8 +533,11 @@ VALID_FEATURES = frozenset(
         "auto_events",
         "player_pings",
         "game_preferences",
+        "session_autopilot",
     }
 )
+
+FEATURES_OFF_BY_DEFAULT = frozenset({"session_autopilot"})
 
 VALID_DM_PREF_KEYS = frozenset(
     {
@@ -563,7 +569,7 @@ async def is_feature_enabled(db: Database, guild_id: int, feature: str) -> bool:
         (guild_id, feature),
     )
     if row is None:
-        return True
+        return feature not in FEATURES_OFF_BY_DEFAULT
     return bool(row["enabled"])
 
 
@@ -585,7 +591,10 @@ async def get_all_features(db: Database, guild_id: int) -> dict[str, bool]:
         (guild_id,),
     )
     stored = {r["feature"]: bool(r["enabled"]) for r in rows}
-    return {f: stored.get(f, True) for f in sorted(VALID_FEATURES)}
+    return {
+        f: stored.get(f, f not in FEATURES_OFF_BY_DEFAULT)
+        for f in sorted(VALID_FEATURES)
+    }
 
 
 # --- DM preferences ---
@@ -1010,3 +1019,249 @@ async def update_subscription_status(
         " WHERE guild_id = ? AND user_id = ?",
         (last_sync, last_error, guild_id, user_id),
     )
+
+
+# --- Session autopilot ---
+
+
+async def create_session_row(
+    db: Database, campaign_id: int, session_number: int, date: str,
+    guild_id: int = 0,
+) -> int:
+    if guild_id:
+        campaign = await db.fetch_one(
+            "SELECT id FROM campaigns WHERE id = ? AND guild_id = ?",
+            (campaign_id, guild_id),
+        )
+        if not campaign:
+            return 0
+    await db.execute(
+        "INSERT OR IGNORE INTO sessions (campaign_id, session_number, date)"
+        " VALUES (?, ?, ?)",
+        (campaign_id, session_number, date),
+    )
+    row = await db.fetch_one(
+        "SELECT id FROM sessions"
+        " WHERE campaign_id = ? AND session_number = ?",
+        (campaign_id, session_number),
+    )
+    return row["id"]
+
+
+async def get_pending_sessions(
+    db: Database, guild_id: int, target_date: str
+) -> list[dict]:
+    rows = await db.fetch_all(
+        "SELECT s.id AS session_id, s.campaign_id, s.session_number,"
+        " s.date, c.creator_id, c.title, c.block, c.player_min,"
+        " c.player_max, c.rsvp_cutoff_hours"
+        " FROM sessions s"
+        " JOIN campaigns c ON s.campaign_id = c.id"
+        " WHERE c.guild_id = ? AND c.auto_confirm = 1"
+        " AND c.status = 'active' AND s.date = ?"
+        " AND s.status = 'scheduled'"
+        " AND NOT EXISTS ("
+        "   SELECT 1 FROM session_confirmations sc"
+        "   WHERE sc.session_id = s.id"
+        " )",
+        (guild_id, target_date),
+    )
+    return [dict(r) for r in rows]
+
+
+async def create_confirmation(
+    db: Database, session_id: int, user_id: int
+) -> None:
+    import datetime
+
+    now = datetime.datetime.now(datetime.UTC).isoformat()
+    await db.execute(
+        "INSERT OR IGNORE INTO session_confirmations"
+        " (session_id, user_id, status, notified_at)"
+        " VALUES (?, ?, 'pending', ?)",
+        (session_id, user_id, now),
+    )
+
+
+async def update_confirmation(
+    db: Database, session_id: int, user_id: int, status: str
+) -> None:
+    import datetime
+
+    now = datetime.datetime.now(datetime.UTC).isoformat()
+    await db.execute(
+        "UPDATE session_confirmations"
+        " SET status = ?, responded_at = ?"
+        " WHERE session_id = ? AND user_id = ?",
+        (status, now, session_id, user_id),
+    )
+
+
+async def get_session_confirmations(
+    db: Database, session_id: int, guild_id: int = 0,
+) -> list[dict]:
+    if guild_id:
+        rows = await db.fetch_all(
+            "SELECT sc.* FROM session_confirmations sc"
+            " JOIN sessions s ON sc.session_id = s.id"
+            " JOIN campaigns c ON s.campaign_id = c.id"
+            " WHERE sc.session_id = ? AND c.guild_id = ?",
+            (session_id, guild_id),
+        )
+    else:
+        rows = await db.fetch_all(
+            "SELECT * FROM session_confirmations WHERE session_id = ?",
+            (session_id,),
+        )
+    return [dict(r) for r in rows]
+
+
+async def get_sessions_at_cutoff(
+    db: Database, guild_id: int
+) -> list[dict]:
+    rows = await db.fetch_all(
+        "SELECT s.id AS session_id, s.campaign_id, s.session_number,"
+        " s.date, c.creator_id, c.title, c.block, c.player_min,"
+        " c.player_max, c.rsvp_cutoff_hours, c.guild_id"
+        " FROM sessions s"
+        " JOIN campaigns c ON s.campaign_id = c.id"
+        " WHERE c.guild_id = ? AND c.auto_confirm = 1"
+        " AND c.status = 'active' AND s.status = 'scheduled'"
+        " AND s.evaluated = 0"
+        " AND EXISTS ("
+        "   SELECT 1 FROM session_confirmations sc"
+        "   WHERE sc.session_id = s.id"
+        " )",
+        (guild_id,),
+    )
+    return [dict(r) for r in rows]
+
+
+async def get_roster_availability(
+    db: Database,
+    guild_id: int,
+    campaign_id: int,
+    dates: list[str],
+) -> dict[str, list[int]]:
+    import datetime as dt
+
+    result: dict[str, list[int]] = {d: [] for d in dates}
+    roster = await get_roster(db, guild_id, campaign_id)
+    active_ids = {r["user_id"] for r in roster if r["status"] == "active"}
+    if not active_ids:
+        return result
+
+    placeholders = ",".join("?" for _ in active_ids)
+
+    for date_str in dates:
+        found: set[int] = set()
+        explicit = await db.fetch_all(
+            f"SELECT DISTINCT user_id FROM availability"
+            f" WHERE guild_id = ? AND date = ? AND user_id IN ({placeholders})"
+            f" AND source != 'suppressed'",
+            (guild_id, date_str, *active_ids),
+        )
+        found.update(r["user_id"] for r in explicit)
+
+        weekday = dt.date.fromisoformat(date_str).weekday()
+        recurring = await db.fetch_all(
+            f"SELECT DISTINCT user_id FROM recurring_availability"
+            f" WHERE guild_id = ? AND weekday = ? AND user_id IN ({placeholders})",
+            (guild_id, weekday, *active_ids),
+        )
+        found.update(r["user_id"] for r in recurring)
+
+        result[date_str] = sorted(found)
+
+    return result
+
+
+async def update_campaign_autopilot(
+    db: Database,
+    campaign_id: int,
+    guild_id: int,
+    auto_confirm: int | None = None,
+    lead_time_days: int | None = None,
+    rsvp_cutoff_hours: int | None = None,
+) -> str | None:
+    """Update autopilot settings. Returns error message on validation failure."""
+    err = "Lead time must exceed cutoff (lead * 24h > cutoff)."
+    if (
+        lead_time_days is not None
+        and rsvp_cutoff_hours is not None
+        and lead_time_days * 24 <= rsvp_cutoff_hours
+    ):
+        return err
+    if lead_time_days is not None and rsvp_cutoff_hours is None:
+        campaign = await get_campaign(db, campaign_id, guild_id)
+        if campaign and lead_time_days * 24 <= campaign["rsvp_cutoff_hours"]:
+            return err
+    if rsvp_cutoff_hours is not None and lead_time_days is None:
+        campaign = await get_campaign(db, campaign_id, guild_id)
+        if campaign and campaign["lead_time_days"] * 24 <= rsvp_cutoff_hours:
+            return err
+    updates = {}
+    if auto_confirm is not None:
+        updates["auto_confirm"] = auto_confirm
+    if lead_time_days is not None:
+        updates["lead_time_days"] = lead_time_days
+    if rsvp_cutoff_hours is not None:
+        updates["rsvp_cutoff_hours"] = rsvp_cutoff_hours
+    if not updates:
+        return None
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    values = list(updates.values()) + [campaign_id, guild_id]
+    await db.execute(
+        f"UPDATE campaigns SET {set_clause} WHERE id = ? AND guild_id = ?",
+        values,
+    )
+    return None
+
+
+async def create_backfill_request(
+    db: Database, campaign_id: int, user_id: int, guild_id: int = 0
+) -> int:
+    if guild_id:
+        campaign = await db.fetch_one(
+            "SELECT id FROM campaigns WHERE id = ? AND guild_id = ?",
+            (campaign_id, guild_id),
+        )
+        if not campaign:
+            return 0
+    cursor = await db.execute(
+        "INSERT INTO backfill_requests (campaign_id, user_id) VALUES (?, ?)",
+        (campaign_id, user_id),
+    )
+    return cursor.lastrowid
+
+
+async def update_backfill_request(
+    db: Database, request_id: int, status: str
+) -> None:
+    import datetime
+
+    now = datetime.datetime.now(datetime.UTC).isoformat()
+    await db.execute(
+        "UPDATE backfill_requests SET status = ?, resolved_at = ? WHERE id = ?",
+        (status, now, request_id),
+    )
+
+
+async def get_pending_backfill_requests(
+    db: Database, campaign_id: int, guild_id: int = 0
+) -> list[dict]:
+    if guild_id:
+        rows = await db.fetch_all(
+            "SELECT br.* FROM backfill_requests br"
+            " JOIN campaigns c ON br.campaign_id = c.id"
+            " WHERE br.campaign_id = ? AND br.status = 'pending'"
+            " AND c.guild_id = ?",
+            (campaign_id, guild_id),
+        )
+    else:
+        rows = await db.fetch_all(
+            "SELECT * FROM backfill_requests"
+            " WHERE campaign_id = ? AND status = 'pending'",
+            (campaign_id,),
+        )
+    return [dict(r) for r in rows]

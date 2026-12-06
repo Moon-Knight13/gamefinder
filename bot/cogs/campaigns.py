@@ -34,10 +34,20 @@ CADENCE_LABELS = {"weekly": "Weekly", "biweekly": "Biweekly"}
 MAX_SESSIONS = 52
 
 
-def _next_weekday(weekday: int, after: datetime.date | None = None) -> datetime.date:
+def _next_weekday(
+    weekday: int,
+    after: datetime.date | None = None,
+    cadence: str = "weekly",
+    anchor: datetime.date | None = None,
+) -> datetime.date:
     d = after or datetime.date.today()
     while d.weekday() != weekday:
         d += datetime.timedelta(days=1)
+    if cadence == "biweekly" and anchor:
+        delta = (d - anchor).days
+        remainder = delta % 14
+        if remainder != 0:
+            d += datetime.timedelta(days=14 - remainder)
     return d
 
 
@@ -180,6 +190,14 @@ class RosterView(discord.ui.View):
             await interaction.response.send_message(
                 f"\U0001f44b Left **{campaign['title']}** roster.", ephemeral=True
             )
+            if await queries.is_feature_enabled(
+                self.db, interaction.guild_id, "session_autopilot"
+            ):
+                from bot.cogs.autopilot import check_vacancy
+
+                await check_vacancy(
+                    interaction.client, interaction.guild_id, campaign_id
+                )
         elif action == "spectate":
             await interaction.response.send_message(
                 f"\U0001f440 Watching **{campaign['title']}**. You'll see updates.", ephemeral=True
@@ -406,7 +424,103 @@ class CampaignsCog(commands.Cog):
                 inline=False,
             )
 
+        if campaign["auto_confirm"]:
+            sessions = await self.bot.db.fetch_all(
+                "SELECT * FROM sessions WHERE campaign_id = ?"
+                " AND status = 'scheduled' ORDER BY date LIMIT 1",
+                (campaign_id,),
+            )
+            if sessions:
+                sess = sessions[0]
+                confs = await queries.get_session_confirmations(
+                    self.bot.db, sess["id"]
+                )
+                confirmed = sum(1 for c in confs if c["status"] == "confirmed")
+                pending = sum(1 for c in confs if c["status"] == "pending")
+                declined = sum(1 for c in confs if c["status"] == "declined")
+                embed.add_field(
+                    name=f"Next Session — {sess['date']}",
+                    value=(
+                        f"{confirmed} confirmed, {pending} pending, "
+                        f"{declined} declined"
+                    ),
+                    inline=False,
+                )
+
         await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @app_commands.command(
+        name="campaign-settings",
+        description="Configure autopilot settings for a campaign",
+    )
+    @app_commands.describe(
+        campaign_id="Campaign ID number",
+        auto_confirm="Enable session auto-confirmation",
+        lead_time="Days before session to send confirmation (1-14)",
+        rsvp_cutoff="Hours before session to check quorum (1-72)",
+    )
+    @require_feature("campaigns")
+    async def campaign_settings(
+        self,
+        interaction: discord.Interaction,
+        campaign_id: int,
+        auto_confirm: bool | None = None,
+        lead_time: int | None = None,
+        rsvp_cutoff: int | None = None,
+    ) -> None:
+        campaign = await queries.get_campaign(
+            self.bot.db, campaign_id, interaction.guild_id
+        )
+        if not campaign:
+            await interaction.response.send_message(
+                "Campaign not found.", ephemeral=True
+            )
+            return
+        if campaign["creator_id"] != interaction.user.id:
+            await interaction.response.send_message(
+                "Only the creator can change settings.",
+                ephemeral=True,
+            )
+            return
+        if lead_time is not None and not 1 <= lead_time <= 14:
+            await interaction.response.send_message(
+                "Lead time must be 1-14 days.", ephemeral=True
+            )
+            return
+        if rsvp_cutoff is not None and not 1 <= rsvp_cutoff <= 72:
+            await interaction.response.send_message(
+                "RSVP cutoff must be 1-72 hours.", ephemeral=True
+            )
+            return
+
+        effective_lead = lead_time if lead_time is not None else campaign["lead_time_days"]
+        effective_cutoff = rsvp_cutoff if rsvp_cutoff is not None else campaign["rsvp_cutoff_hours"]
+        if effective_lead * 24 <= effective_cutoff:
+            await interaction.response.send_message(
+                f"Lead time ({effective_lead}d = {effective_lead * 24}h) must exceed "
+                f"RSVP cutoff ({effective_cutoff}h).",
+                ephemeral=True,
+            )
+            return
+
+        await queries.update_campaign_autopilot(
+            self.bot.db,
+            campaign_id,
+            interaction.guild_id,
+            auto_confirm=int(auto_confirm) if auto_confirm is not None else None,
+            lead_time_days=lead_time,
+            rsvp_cutoff_hours=rsvp_cutoff,
+        )
+        updated = await queries.get_campaign(
+            self.bot.db, campaign_id, interaction.guild_id
+        )
+        status = "ON" if updated["auto_confirm"] else "OFF"
+        await interaction.response.send_message(
+            f"**{updated['title']}** autopilot: {status}\n"
+            f"Lead time: {updated['lead_time_days']} days, "
+            f"RSVP cutoff: {updated['rsvp_cutoff_hours']}h",
+            ephemeral=True,
+        )
 
     @app_commands.command(name="campaign-end", description="End a campaign you created")
     @app_commands.describe(campaign_id="Campaign ID number")

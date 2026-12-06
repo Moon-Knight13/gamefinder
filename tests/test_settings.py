@@ -30,7 +30,10 @@ async def test_feature_tables_created(db):
 
 async def test_feature_enabled_by_default(guild_db):
     for feature in queries.VALID_FEATURES:
-        assert await queries.is_feature_enabled(guild_db, GUILD_ID, feature) is True
+        if feature in queries.FEATURES_OFF_BY_DEFAULT:
+            assert await queries.is_feature_enabled(guild_db, GUILD_ID, feature) is False
+        else:
+            assert await queries.is_feature_enabled(guild_db, GUILD_ID, feature) is True
 
 
 async def test_disable_feature(guild_db):
@@ -51,7 +54,11 @@ async def test_unknown_feature_returns_true(guild_db):
 async def test_get_all_features_defaults(guild_db):
     features = await queries.get_all_features(guild_db, GUILD_ID)
     assert len(features) == len(queries.VALID_FEATURES)
-    assert all(v is True for v in features.values())
+    for f, v in features.items():
+        if f in queries.FEATURES_OFF_BY_DEFAULT:
+            assert v is False
+        else:
+            assert v is True
 
 
 async def test_get_all_features_mixed(guild_db):
@@ -138,6 +145,10 @@ async def test_delete_guild_cleans_features_and_prefs(guild_db):
     await queries.set_dm_pref(guild_db, GUILD_ID, USER_ID, "default_player_cap", "10")
     await queries.delete_guild_data(guild_db, GUILD_ID)
     features = await queries.get_all_features(guild_db, GUILD_ID)
-    assert all(v is True for v in features.values())
+    for f, v in features.items():
+        if f in queries.FEATURES_OFF_BY_DEFAULT:
+            assert v is False
+        else:
+            assert v is True
     val = await queries.get_dm_pref(guild_db, GUILD_ID, USER_ID, "default_player_cap")
     assert val == "5"

@@ -3,6 +3,20 @@
 All notable changes to GameFinder are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+- **Session Autopilot** — automated campaign session confirmation loop
+  - Scheduler DMs roster members before each session for confirm/decline
+  - Discord Event created only when quorum confirmed (no event spam)
+  - Reschedule suggestions with alternate dates from roster availability
+  - Backfill advertising to scheduling channel for roster vacancies
+  - DM approval gate for backfill applicants
+- `/campaign-settings` command — configure auto_confirm, lead_time, rsvp_cutoff
+- `/campaign-status` now shows next session confirmation counts
+- `session_autopilot` feature toggle (off by default, opt-in)
+- `session_confirmations` and `backfill_requests` database tables
+
 ## [0.2.0] — 2026-12-06
 
 ### Added
