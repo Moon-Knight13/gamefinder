@@ -1,22 +1,29 @@
-# GameFinder
+<p align="center">
+  <img src="docs/assets/icon.jpeg" alt="GameFinder" width="120" height="120" style="border-radius: 16px;">
+</p>
 
-[![ci](https://github.com/Moon-Knight13/gamefinder/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Moon-Knight13/gamefinder/actions/workflows/ci.yml)
-[![deploy](https://github.com/Moon-Knight13/gamefinder/actions/workflows/deploy.yml/badge.svg)](https://github.com/Moon-Knight13/gamefinder/actions/workflows/deploy.yml)
-[![health](https://github.com/Moon-Knight13/gamefinder/actions/workflows/health.yml/badge.svg)](https://github.com/Moon-Knight13/gamefinder/actions/workflows/health.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
-[![discord.py 2.4+](https://img.shields.io/badge/discord.py-2.4+-5865F2.svg)](https://github.com/Rapptz/discord.py)
+<h1 align="center">GameFinder</h1>
 
-**A Discord bot that turns "when is everyone free?" into actual games.**
+<p align="center">
+  <strong>TTRPG scheduling intelligence for Discord</strong><br>
+  Players mark availability, DMs see when enough are free, games land in windows that work.
+</p>
 
-DMs post games and hope players show up. GameFinder flips this: players mark
-broad availability, the bot shows DMs when enough players are free, and games
-land in windows that actually work. Availability intelligence, not guesswork.
+<p align="center">
+  <a href="https://discord.com/oauth2/authorize?client_id=1575837688362434724&permissions=17600776072192&integration_type=0&scope=bot+applications.commands"><img src="https://img.shields.io/badge/Add_to_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Add to Discord"></a>
+  <a href="https://moon-knight13.github.io/gamefinder/"><img src="https://img.shields.io/badge/Visual_Explainer-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Explainer"></a>
+</p>
 
-Built with Discord's Components V2 for a native, interactive calendar
-experience — no web links, no external tools, everything inside Discord.
+<p align="center">
+  <a href="https://github.com/Moon-Knight13/gamefinder/actions/workflows/ci.yml"><img src="https://github.com/Moon-Knight13/gamefinder/actions/workflows/ci.yml/badge.svg?branch=main" alt="ci"></a>
+  <a href="https://github.com/Moon-Knight13/gamefinder/actions/workflows/deploy.yml"><img src="https://github.com/Moon-Knight13/gamefinder/actions/workflows/deploy.yml/badge.svg" alt="deploy"></a>
+  <a href="https://github.com/Moon-Knight13/gamefinder/actions/workflows/health.yml"><img src="https://github.com/Moon-Knight13/gamefinder/actions/workflows/health.yml/badge.svg" alt="health"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.12+-blue.svg" alt="Python 3.12+"></a>
+  <a href="https://github.com/Rapptz/discord.py"><img src="https://img.shields.io/badge/discord.py-2.4+-5865F2.svg" alt="discord.py 2.4+"></a>
+</p>
 
-**[See the visual explainer →](https://moon-knight13.github.io/gamefinder/)**
+---
 
 ## How It Works
 
@@ -33,66 +40,96 @@ experience — no web links, no external tools, everything inside Discord.
 > **Fri PM, 7 free** (D&D 5e ×5 · Heroic ×4). DM posts game, bot pings the 5 matching
 > players first. Quorum reached → Discord Event created automatically.
 
+---
+
 ## Features
 
-### Interactive Availability Calendar
+<details>
+<summary><strong>Interactive Availability Calendar</strong></summary>
+
 - **Components V2 weekly grid** — one-tap AM/MID/PM toggles per day, 7 days visible
 - **Localized times** — Discord `<t:>` timestamps so every player sees their own timezone
 - **Recurring patterns** — "every Friday evening" fills 6 months in one click
 - **Custom hours** — drill into a day to set exact start/end times
 - **Calendar import** — attach .ics file, bot maps free periods to blocks
 - **Week navigation** — browse up to 26 weeks ahead
+</details>
 
-### Game Preferences (3 Dimensions)
+<details>
+<summary><strong>Game Preferences (3 Dimensions)</strong></summary>
+
 - **System** — rules you play by (D&D 5e, Pathfinder 2e, Daggerheart, etc.)
 - **Tone** — vibe at the table (Heroic, Grimdark, Horror, Comedy, etc.)
 - **Setting** — world or genre (High Fantasy, Sci-Fi, LOTR, Star Wars, etc.)
-- **Captured during `/available`** — multi-select dropdowns on first visit, skipped on return
 - **243-entry curated catalog** — grounded from 8 sources (StartPlaying, Groupfinder, RPGGeek, Wikipedia, RPG Trader)
-- **Admin catalog seeding** — `/tags seed` pre-populates server tags from catalog with top-5 defaults per category
 - **Input guards** — `rapidfuzz` prevents near-duplicates ("DnD" → "D&D 5e", typo correction, alias resolution)
-- **DM planning metric** — DMs see aggregate demand across all three dimensions
+</details>
 
-### Scheduling Intelligence
+<details>
+<summary><strong>Scheduling Intelligence</strong></summary>
+
 - **Oneshot windows** — best single dates ranked by player count, with Post Game buttons
-- **Campaign-viable slots** — same players consistently free across 3+ weeks, with preference overlap ("Every Fri PM: 5 stable — 4 want D&D, 3 want Heroic, full table possible")
-- **Campaign suggestions** — DMs see which systems/tones/settings their consistent players want, so they can design a campaign the group is asking for
-- **Preference demand** — each window shows top system/tone/setting demand ("D&D 5e ×5 · Heroic ×4 · High Fantasy ×5")
+- **Campaign-viable slots** — same players consistently free across 3+ weeks, with preference overlap
+- **Preference demand** — each window shows top system/tone/setting demand ("D&D 5e ×5 · Heroic ×4")
+- **Campaign suggestions** — DMs see which systems/tones/settings their consistent players want
 - **Combined view** — both in one `/windows` response so DMs see the full landscape
-- **Matchmaking language** — "9 players could fill your table" with one-click game posting
+</details>
 
-### Game Posting & RSVP
+<details>
+<summary><strong>Game Posting & RSVP</strong></summary>
+
 - **Five-tier RSVP** — Going, Maybe, Can't Make It, Spectator, Waitlist
 - **System/Tone/Setting tags** — games carry up to 3 tags, one per category
 - **Targeted notifications** — bot @-mentions matching-preference players first, then others
 - **Auto Discord Events** — created when Going reaches player cap
 - **Private DMs** — Going players receive the event link to get reminders
 - **Full CRUD** — create, edit, cancel, list games (filter by status)
+</details>
 
-### Campaigns
+<details>
+<summary><strong>Campaigns</strong></summary>
+
 - **Campaign creation** — recurring games with defined session count (1–52), weekly or biweekly cadence
 - **Roster management** — Join, Leave, Spectate buttons (persistent across restarts)
-- **Progress tracking** — visual progress bar, next session dates, roster count, `/session-complete` advances it
+- **Progress tracking** — visual progress bar, next session dates, roster count
 - **Consistency detection** — identifies players reliably free for the same weekly slot
 - **Lifecycle** — active, paused, completed states with auto-complete at session count
+</details>
 
-### Per-Guild Modularity
-- **Feature toggles** — admins enable/disable 8 features per server: availability, games, campaigns, widget, reminders, game_day_pings, auto_events, player_pings
-- **`@require_feature` gate** — disabled features return a friendly message pointing to `/gf-config`, not an error
-- **DM preferences** — per-server defaults for player cap, session count, min/max players, cadence
-- **All features on by default** — zero config needed; servers opt out of what they don't want
+<details>
+<summary><strong>Server Admin & Modularity</strong></summary>
 
-### Server Admin
-- **One-command setup** — `/setup` configures scheduling channel, timezone, block hours, threshold, forecast window (1–12 weeks)
-- **Live dashboard** — `/widget` posts a pinned stats embed that auto-updates hourly (games, campaigns, top windows)
-- **Nudge** — prompt members who haven't submitted availability
-- **Stats** — response rate, top windows, games posted
+- **Feature toggles** — admins enable/disable 8 features per server
+- **One-command setup** — `/setup` configures scheduling channel, timezone, block hours, threshold
+- **Live dashboard** — `/widget` posts a pinned stats embed that auto-updates hourly
+- **DM preferences** — per-server defaults for player cap, session count, cadence
 - **Data deletion** — `/data-delete` with confirmation for GDPR compliance
-- **Dev tools** — `/simulate-rsvp` and `/simulate-roster` for testing (gated behind `DEV_MODE`)
+- **All features on by default** — zero config needed; servers opt out of what they don't want
+</details>
+
+---
 
 ## Commands
 
-### Players
+| Role | Command | What it does |
+|------|---------|-------------|
+| Player | `/available` | Open interactive calendar grid |
+| Player | `/available-quick` | Quick-set a recurring day + block |
+| Player | `/available-import` | Import from .ics calendar file |
+| Player | `/timezone` | Set your timezone |
+| DM | `/windows` | Ranked windows with Post Game buttons |
+| DM | `/whofree` | Who's free for a specific date + block |
+| DM | `/game-create` | Post a new game |
+| DM | `/campaign-create` | Start a recurring campaign |
+| DM | `/session-complete` | Advance a campaign session |
+| Admin | `/setup` | Configure server settings |
+| Admin | `/tags seed` | Pre-populate from 243-entry TTRPG catalog |
+| Admin | `/widget` | Post live stats dashboard |
+| Admin | `/gf-config feature` | Toggle features on/off per server |
+
+<details>
+<summary>All commands</summary>
+
 | Command | Description |
 |---------|-------------|
 | `/available` | Open interactive calendar grid |
@@ -101,10 +138,6 @@ experience — no web links, no external tools, everything inside Discord.
 | `/available-import` | Import from .ics calendar file |
 | `/timezone` | Set your timezone (IANA name) |
 | `/data-delete` | Delete all your data (with confirmation) |
-
-### Dungeon Masters
-| Command | Description |
-|---------|-------------|
 | `/windows` | See oneshot + campaign windows with Post Game buttons |
 | `/whofree` | List who's free for a specific date + block |
 | `/game-create` | Post a new game (or use Post Game button from `/windows`) |
@@ -117,10 +150,6 @@ experience — no web links, no external tools, everything inside Discord.
 | `/campaign-pause` | Pause or resume a campaign |
 | `/campaign-end` | End a campaign with final stats |
 | `/session-complete` | Mark a campaign session done (auto-completes at count) |
-
-### Admin
-| Command | Description |
-|---------|-------------|
 | `/setup` | Configure server settings |
 | `/tags seed` | Pre-populate game tags from curated TTRPG catalog (243 entries) |
 | `/tags list` | View all tags on this server with player counts |
@@ -134,110 +163,70 @@ experience — no web links, no external tools, everything inside Discord.
 | `/gf-config feature` | Enable or disable a feature for this server |
 | `/gf-prefs show` | View your DM preferences for this server |
 | `/gf-prefs set` | Set a DM preference (player cap, session count, cadence, etc.) |
+</details>
+
+---
 
 ## Getting Started
 
 1. **[Add GameFinder to your server](https://discord.com/oauth2/authorize?client_id=1575837688362434724&permissions=17600776072192&integration_type=0&scope=bot+applications.commands)**
 2. Run `/setup` to configure timezone and scheduling channel
-3. Run `/tags seed` to pre-populate game system/tone/setting tags
+3. Run `/tags seed` to pre-populate game tags
 4. Members run `/available` to mark when they're free
-5. DMs check `/windows` — post games directly from the best windows
+5. DMs check `/windows` — post games directly from the best slots
 
-## Source Code
-
-This repo is the source for the live GameFinder bot. It's deployed on
-Oracle Cloud free tier with automated CI/CD — see `deploy/DEPLOYMENT.md`.
-
-### Running Locally (development)
-
-```bash
-git clone https://github.com/Moon-Knight13/gamefinder.git
-cd gamefinder
-pip install -e ".[dev]"
-cp .env.example .env
-# Edit .env — add your DISCORD_TOKEN
-python -m bot
-```
-
-### Docker
-
-```bash
-docker compose up -d
-```
-
-Image also on GHCR: `ghcr.io/moon-knight13/gamefinder:latest`
-
-### Environment Variables
-
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `DISCORD_TOKEN` | Yes | — | Bot token from Discord Developer Portal |
-| `DB_PATH` | No | `data/gamefinder.db` | SQLite database path |
-| `LOG_LEVEL` | No | `INFO` | Logging level |
-| `DEV_MODE` | No | `false` | Enable dev commands (`/simulate-*`) |
-
-## Development
-
-```bash
-pip install -e ".[dev]"
-pytest -v          # 386 tests
-ruff check .       # lint
-```
-
-### Testing
-
-386 tests covering:
-- **Unit tests** — database queries, RSVP logic, availability CRUD, feature gates, settings
-- **E2E tests** — 76 end-to-end tests covering all cog handlers, cross-cutting concerns, calendar sync
-- **BDD scenarios** — full user story flows (player, DM, game, quorum)
-- **Stress tests** — 50 players, 20 concurrent games, 30 simultaneous updates
-- **Test factory** — `tests/factory.py` generates realistic TTRPG scenarios with configurable party archetypes
+---
 
 ## Architecture
 
 Single-process Python bot. No external services.
 
-- **discord.py 2.4+** — Components V2 (LayoutView, Container, Section), slash commands, persistent views, scheduled events
-- **SQLite (aiosqlite)** — WAL mode, guild-scoped queries, auto-migration
-- **APScheduler** — auto-purge stale availability, 24h game reminders, session-day pings, hourly widget updates
-- **icalendar** — .ics calendar import
-- **rapidfuzz** — fuzzy string matching for tag deduplication and alias resolution
+| Component | Role |
+|-----------|------|
+| **discord.py 2.4+** | Components V2, slash commands, persistent views, scheduled events |
+| **SQLite (aiosqlite)** | WAL mode, guild-scoped queries, auto-migration |
+| **APScheduler** | Stale availability purge, reminders, widget updates |
+| **icalendar** | .ics calendar import |
+| **rapidfuzz** | Fuzzy tag matching and alias resolution |
 
-All times stored UTC. Displayed via Discord `<t:>` timestamps — each viewer
-sees their own timezone automatically.
+All times stored UTC. Displayed via Discord `<t:>` timestamps — each viewer sees their own timezone.
 
-### Database Schema
+**Database:** 15 tables, every query scoped by `guild_id` — no cross-server data leakage.
 
-13 tables: `guilds`, `users`, `availability`, `recurring_availability`, `games`,
-`rsvps`, `campaigns`, `campaign_roster`, `sessions`, `guild_features`,
-`dm_preferences`, `game_tags`, `player_tags`, `game_tag_links`, `campaign_tag_links`.
-Every query scopes by `guild_id` — no cross-server data leakage.
+## Deployment
 
-### Deployment
+Deployed on Oracle Cloud Always Free (VM.Standard.E2.1.Micro). Automated CI/CD:
 
-Target: Oracle Cloud Always Free (VM.Standard.E2.1.Micro, amd64). Docker
-Compose with volume-mounted SQLite. Bot connects outbound to Discord
-gateway — no exposed ports, no web server, no domain needed.
+| Pipeline | Trigger | What it does |
+|----------|---------|-------------|
+| **CI** | Every push/PR | ruff lint + 386 pytest tests |
+| **CD** | GitHub release | Build Docker image → GHCR → SSH deploy |
+| **Health** | Every 30 min | SSH container check, badge on this README |
+| **Verify** | After deploy | Appends timestamp to release notes |
 
-**CI/CD pipeline:**
-1. **CI** (every push/PR) — ruff lint + 386 pytest tests
-2. **CD** (on GitHub release) — build Docker image, push to GHCR, SSH deploy to OCI
-3. **Health** (every 30 min) — SSH health check with GitHub Actions badge
-4. **Verify** — successful deploy appends timestamp to release notes
+One-command provisioning: `bash deploy/provision-oci.sh` from OCI Cloud Shell.
+See [`deploy/DEPLOYMENT.md`](deploy/DEPLOYMENT.md) for full guide.
 
-**One-command provisioning:** `bash deploy/provision-oci.sh` from OCI Cloud
-Shell creates all infrastructure idempotently. See `deploy/DEPLOYMENT.md`.
+## Development
 
-## Privacy
+```bash
+git clone https://github.com/Moon-Knight13/gamefinder.git
+cd gamefinder
+pip install -e ".[dev]"
+cp .env.example .env       # add your DISCORD_TOKEN
+python -m bot              # run locally
+pytest -v                  # 386 tests
+ruff check .               # lint
+docker compose up -d       # or run via Docker
+```
 
-See [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md). In short: we store
-Discord user IDs, timezone preferences, and availability blocks. No message
-content, no emails, no tracking. Data is auto-purged and deletable on request.
+386 tests: unit, E2E (76 cog handler tests), BDD scenarios, stress tests (50 players, 20 concurrent games).
 
-## Security
+## Privacy & Security
 
-See [SECURITY.md](SECURITY.md). Guild isolation is enforced at the query
-layer — every database query scopes by `guild_id`.
+**[Privacy Policy](docs/PRIVACY_POLICY.md)** — We store Discord user IDs, timezone preferences, and availability blocks. No message content, no emails, no tracking. Data is auto-purged and deletable on request.
+
+**[Security Policy](SECURITY.md)** — Guild isolation enforced at the query layer. Every database query scopes by `guild_id`.
 
 ## License
 
