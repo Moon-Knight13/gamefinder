@@ -1149,6 +1149,31 @@ async def get_roster_availability(
     return result
 
 
+async def update_campaign_autopilot(
+    db: Database,
+    campaign_id: int,
+    guild_id: int,
+    auto_confirm: int | None = None,
+    lead_time_days: int | None = None,
+    rsvp_cutoff_hours: int | None = None,
+) -> None:
+    updates = {}
+    if auto_confirm is not None:
+        updates["auto_confirm"] = auto_confirm
+    if lead_time_days is not None:
+        updates["lead_time_days"] = lead_time_days
+    if rsvp_cutoff_hours is not None:
+        updates["rsvp_cutoff_hours"] = rsvp_cutoff_hours
+    if not updates:
+        return
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    values = list(updates.values()) + [campaign_id, guild_id]
+    await db.execute(
+        f"UPDATE campaigns SET {set_clause} WHERE id = ? AND guild_id = ?",
+        values,
+    )
+
+
 async def create_backfill_request(
     db: Database, campaign_id: int, user_id: int
 ) -> int:
