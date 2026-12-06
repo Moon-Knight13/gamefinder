@@ -18,7 +18,10 @@ async def send_safe_error(
     *,
     prefix: str = "Something went wrong",
 ) -> None:
-    msg = f"{prefix}. Reference: {error_id}"
+    msg = (
+        f"{prefix}. Reference: `{error_id}`\n"
+        "-# [Report this bug](https://github.com/Moon-Knight13/gamefinder/issues/new?template=bug_report.yml)"
+    )
     try:
         if interaction.response.is_done():
             await interaction.followup.send(msg, ephemeral=True)

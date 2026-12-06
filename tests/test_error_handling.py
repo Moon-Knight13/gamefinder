@@ -10,7 +10,11 @@ import pytest
 
 from bot.utils.errors import make_error_id, send_safe_error
 
-ERROR_REF_PATTERN = re.compile(r"^Something went wrong\. Reference: [0-9a-f]{8}$")
+ERROR_REF_PATTERN = re.compile(
+    r"^Something went wrong\. Reference: `[0-9a-f]{8}`\n"
+    r"-# \[Report this bug\]",
+    re.DOTALL,
+)
 
 
 def test_make_error_id_format():

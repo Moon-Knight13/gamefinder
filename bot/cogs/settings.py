@@ -70,11 +70,55 @@ prefs_group = app_commands.Group(
 )
 
 
+REPO_URL = "https://github.com/Moon-Knight13/gamefinder"
+
+
 class SettingsCog(commands.Cog):
     def __init__(self, bot: GameFinder) -> None:
         self.bot = bot
         self.bot.tree.add_command(config_group)
         self.bot.tree.add_command(prefs_group)
+
+    @app_commands.command(name="help", description="Learn how to use GameFinder")
+    async def help_command(self, interaction: discord.Interaction) -> None:
+        embed = discord.Embed(
+            title="GameFinder",
+            description=(
+                "TTRPG scheduling intelligence — availability, preferences, "
+                "and game posting all inside Discord."
+            ),
+            color=0x5865F2,
+        )
+        embed.add_field(
+            name="Getting Started",
+            value=(
+                "`/setup` — Configure your server\n"
+                "`/tags seed` — Pre-populate game tags\n"
+                "`/available` — Set your availability\n"
+                "`/windows` — Find the best game slots"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="Key Commands",
+            value=(
+                "`/game-create` — Post a game\n"
+                "`/campaign-create` — Start a campaign\n"
+                "`/gf-config feature` — Toggle features\n"
+                "`/data-delete` — Delete your data"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="Links",
+            value=(
+                f"[Visual Explainer]({REPO_URL}/) · "
+                f"[Report a Bug]({REPO_URL}/issues/new?template=bug_report.yml) · "
+                f"[Request a Feature]({REPO_URL}/issues/new?template=feature_request.yml)"
+            ),
+            inline=False,
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
     async def cog_unload(self) -> None:
         self.bot.tree.remove_command(config_group.name)
