@@ -29,19 +29,9 @@ experience — no web links, no external tools, everything inside Discord.
 6. Quorum reached                Discord Event created, Going players DM'd
 ```
 
-### E2E Example
-
-> **9 members** set availability. **7 set preferences** (2 skip = open to anything).
->
-> DM runs `/windows` and sees:
-> - **Fri 20 Dec, PM — 7 free:** D&D 5e ×5 · Daggerheart ×3 · Heroic ×4 · High Fantasy ×5
-> - **Sat 21 Dec, PM — 6 free:** Mothership ×2 · Horror ×3 · Sci-Fi ×3
-> - **Campaign: Every Fri, PM — 5 stable:** 4 want D&D · 3 want Heroic · full table possible
->
-> DM decides: "Friday PM is a D&D Heroic High Fantasy crowd. I'll run that campaign."
-> Posts game tagged `D&D 5e · Heroic · High Fantasy`. Bot pings the 5 matching players first, then 2 others free.
->
-> **[See the full interactive walkthrough →](docs/demo/index.html)**
+> **Example:** 9 players mark availability, 7 set preferences. DM runs `/windows` →
+> **Fri PM, 7 free** (D&D 5e ×5 · Heroic ×4). DM posts game, bot pings the 5 matching
+> players first. Quorum reached → Discord Event created automatically.
 
 ## Features
 
