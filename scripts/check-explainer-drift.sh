@@ -21,7 +21,7 @@ set -euo pipefail
 EXPLAINER="docs/explainer/index.html"
 
 # Governing surfaces: what the agent may do, how work is routed, which gates run.
-GOVERNING_RE='^(\.devcontainer/|\.claude/settings\.json$|\.claude/hooks/|\.claude/agents/|\.github/workflows/|scripts/route-model\.sh$|scripts/delegate-local\.sh$|scripts/suggest-route\.sh$|\.semgrep\.yml$|\.gitleaks\.toml$|template\.conf$)'
+GOVERNING_RE='^(\.devcontainer/|\.claude/settings\.json$|\.claude/hooks/|\.claude/agents/|\.github/workflows/|scripts/route-model\.sh$|scripts/delegate-local\.sh$|scripts/suggest-route\.sh$|\.semgrep\.yml$|\.gitleaks\.toml$|template\.conf$|bot/cogs/|bot/bot\.py$)'
 
 if [[ $# -gt 0 ]]; then
     changed="$(git diff --name-only "$@")"

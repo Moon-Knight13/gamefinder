@@ -77,6 +77,13 @@ Releases auto-deploy via GitHub Actions — see `deploy/DEPLOYMENT.md`.
 4. Bot permissions: Send Messages, Embed Links, Create Events, Manage Threads
 5. Use Install Link to invite to your server
 
+## Docs sync — required on feature changes
+
+When adding or changing commands/features, update in the same PR:
+- `README.md` command tables and feature descriptions
+- `CHANGELOG.md` under an `[Unreleased]` section
+- `docs/explainer/index.html` if the change affects architecture or user-facing flow
+
 ## Design spec
 
 Full spec: `docs/superpowers/specs/2026-11-26-gamefinder-design.md`

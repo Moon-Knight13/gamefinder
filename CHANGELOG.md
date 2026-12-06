@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to GameFinder are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/).
+
+## [0.2.0] — 2026-12-06
+
+### Added
+- `/help` command with getting started guide and links to bug reports
+- Bot presence status: "Watching /windows | /available"
+- Health check workflow (30-min cron, badge on README)
+- Deploy-verified release labels (timestamp appended to release notes)
+- Idempotent OCI provisioning script (`deploy/provision-oci.sh`)
+- CONTRIBUTING.md with development guidelines
+- "Add to Discord" button and visual explainer link in README
+- GitHub repo description, homepage URL, and topic tags
+- Bug report link in error messages
+
+### Fixed
+- Cloud-init installs Docker from official APT repo (Ubuntu 22.04 default repos lack docker-ce)
+- First-deploy falls back to local build when GHCR image doesn't exist
+- OAuth2 invite link with correct permissions (View Channels, Manage Messages, Manage Events)
+- Ruff added to pre-commit hooks (prevents recurring CI lint failures)
+- Stale branches and issues cleaned up
+
+### Changed
+- README restructured as live bot repo (not self-host template)
+- Deployment docs rewritten around provision script
+- Explainer page updated with Deployment & Operations section
+
+## [0.1.0] — 2026-12-04
+
+### Added
+- Initial release
+- Interactive availability calendar (Components V2)
+- Game preferences (system/tone/setting, 243-entry TTRPG catalog)
+- Scheduling intelligence (`/windows` with oneshot + campaign windows)
+- Game posting and five-tier RSVP
+- Campaign system with roster management and progress tracking
+- Per-guild feature toggles (8 features)
+- Server admin tools (`/setup`, `/widget`, `/nudge`, `/stats`)
+- Calendar sync (`.ics` import and URL subscription)
+- CI/CD pipeline (GitHub Actions → GHCR → OCI deploy)
+- 386 tests (unit, E2E, BDD, stress)
