@@ -541,6 +541,7 @@ class AdminCog(commands.Cog):
             app_commands.Choice(name="send — DM roster members", value="send"),
             app_commands.Choice(name="check — evaluate quorum", value="check"),
             app_commands.Choice(name="both — send then check", value="both"),
+            app_commands.Choice(name="diagnose — show state without acting", value="diagnose"),
         ]
     )
     async def autopilot_fire(
@@ -548,23 +549,101 @@ class AdminCog(commands.Cog):
         interaction: discord.Interaction,
         phase: app_commands.Choice[str] = None,
     ) -> None:
-        from bot.scheduler import _session_confirm_check, _session_confirm_send
-
         chosen = phase.value if phase else "both"
         await interaction.response.defer(ephemeral=True)
+        guild_id = interaction.guild_id
+        db = self.bot.db
+        lines = []
 
-        results = []
+        feature_on = await queries.is_feature_enabled(db, guild_id, "session_autopilot")
+        lines.append(f"Feature `session_autopilot`: {'ON' if feature_on else 'OFF'}")
+        if not feature_on:
+            lines.append("Enable with `/gf-config feature name:session_autopilot toggle:on`")
+            await interaction.followup.send("\n".join(lines), ephemeral=True)
+            return
+
+        campaigns = await db.fetch_all(
+            "SELECT * FROM campaigns WHERE guild_id = ? AND auto_confirm = 1 AND status = 'active'",
+            (guild_id,),
+        )
+        lines.append(f"Active campaigns with autopilot: **{len(campaigns)}**")
+
+        if not campaigns:
+            all_camps = await db.fetch_all(
+                "SELECT id, title, auto_confirm, status FROM campaigns WHERE guild_id = ?",
+                (guild_id,),
+            )
+            for c in all_camps:
+                ac = c["auto_confirm"]
+                lines.append(
+                    f"  #{c['id']} {c['title']} — auto={ac}, status={c['status']}"
+                )
+            if not all_camps:
+                lines.append("  No campaigns exist. Create one with `/campaign-create`")
+            await interaction.followup.send("\n".join(lines), ephemeral=True)
+            return
+
+        import datetime as dt
+
+        from bot.cogs.campaigns import _session_dates
+
+        for campaign in campaigns:
+            lines.append(f"\n**{campaign['title']}** (#{campaign['id']})")
+            done = campaign["sessions_completed"]
+            total = campaign["session_count"]
+            remaining = total - done
+            lines.append(f"  Sessions: {done}/{total} done, {remaining} left")
+
+            if remaining <= 0:
+                lines.append("  SKIP: no sessions remaining")
+                continue
+
+            future_dates = _session_dates(
+                dt.date.today(), campaign["day_of_week"], campaign["cadence"], 2,
+            )
+            if not future_dates:
+                lines.append("  SKIP: no future dates found")
+                continue
+
+            next_date = future_dates[0]
+            lead_target = dt.date.today() + dt.timedelta(days=campaign["lead_time_days"])
+            dow = campaign["day_of_week"]
+            blk = campaign["block"]
+            lines.append(f"  Next session: {next_date} (day={dow}, block={blk})")
+            lines.append(f"  Lead window: today+{campaign['lead_time_days']}d = {lead_target}")
+
+            if next_date > lead_target:
+                lines.append(f"  SKIP: {next_date} beyond lead {lead_target}")
+                continue
+
+            lines.append("  Within lead window")
+
+            roster = await queries.get_roster(db, guild_id, campaign["id"])
+            active = [r for r in roster if r["status"] == "active"]
+            lines.append(f"  Roster: {len(active)} active members")
+            for r in active:
+                member = interaction.guild.get_member(r["user_id"])
+                name = member.display_name if member else f"(unknown {r['user_id']})"
+                lines.append(f"    - {name}")
+
+            if not active:
+                lines.append("  SKIP: no active roster members")
+                continue
+
+        if chosen == "diagnose":
+            await interaction.followup.send("\n".join(lines), ephemeral=True)
+            return
+
+        from bot.scheduler import _session_confirm_check, _session_confirm_send
+
         if chosen in ("send", "both"):
             await _session_confirm_send(self.bot)
-            results.append("send: DMs dispatched for eligible sessions")
+            lines.append("\n**Send phase executed** — check DMs")
         if chosen in ("check", "both"):
             await _session_confirm_check(self.bot)
-            results.append("check: quorum evaluated for cutoff-reached sessions")
+            lines.append("**Check phase executed** — quorum evaluated")
 
-        await interaction.followup.send(
-            "**Autopilot fired**\n" + "\n".join(f"- {r}" for r in results),
-            ephemeral=True,
-        )
+        await interaction.followup.send("\n".join(lines), ephemeral=True)
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
