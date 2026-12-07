@@ -889,8 +889,14 @@ async def delete_guild_data(db: Database, guild_id: int) -> None:
 
     campaign_ids = await db.fetch_all("SELECT id FROM campaigns WHERE guild_id = ?", (guild_id,))
     for row in campaign_ids:
+        session_ids = await db.fetch_all(
+            "SELECT id FROM sessions WHERE campaign_id = ?", (row["id"],)
+        )
+        for s in session_ids:
+            await db.execute("DELETE FROM session_confirmations WHERE session_id = ?", (s["id"],))
         await db.execute("DELETE FROM sessions WHERE campaign_id = ?", (row["id"],))
         await db.execute("DELETE FROM campaign_roster WHERE campaign_id = ?", (row["id"],))
+        await db.execute("DELETE FROM backfill_requests WHERE campaign_id = ?", (row["id"],))
 
     game_tag_ids = await db.fetch_all("SELECT id FROM game_tags WHERE guild_id = ?", (guild_id,))
     for row in game_tag_ids:

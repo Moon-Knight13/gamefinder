@@ -689,6 +689,75 @@ class AdminCog(commands.Cog):
 
         await interaction.followup.send("\n".join(lines), ephemeral=True)
 
+    @app_commands.command(
+        name="dev-reset",
+        description="[Admin] Wipe all game/campaign/autopilot data for this server",
+    )
+    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.describe(
+        scope="What to reset",
+    )
+    @app_commands.choices(
+        scope=[
+            app_commands.Choice(
+                name="all — games, campaigns, sessions, RSVPs, availability",
+                value="all",
+            ),
+            app_commands.Choice(
+                name="autopilot — sessions + confirmations only",
+                value="autopilot",
+            ),
+        ]
+    )
+    async def dev_reset(
+        self,
+        interaction: discord.Interaction,
+        scope: app_commands.Choice[str],
+    ) -> None:
+        guild_id = interaction.guild_id
+        db = self.bot.db
+
+        if scope.value == "all":
+            await queries.delete_guild_data(db, guild_id)
+            await queries.ensure_guild(db, guild_id)
+            await interaction.response.send_message(
+                "All data wiped. Guild re-initialized. "
+                "Run `/setup` to reconfigure.",
+                ephemeral=True,
+            )
+        else:
+            campaign_ids = await db.fetch_all(
+                "SELECT id FROM campaigns WHERE guild_id = ?",
+                (guild_id,),
+            )
+            count = 0
+            for row in campaign_ids:
+                sids = await db.fetch_all(
+                    "SELECT id FROM sessions WHERE campaign_id = ?",
+                    (row["id"],),
+                )
+                for s in sids:
+                    await db.execute(
+                        "DELETE FROM session_confirmations"
+                        " WHERE session_id = ?",
+                        (s["id"],),
+                    )
+                    count += 1
+                await db.execute(
+                    "DELETE FROM sessions WHERE campaign_id = ?",
+                    (row["id"],),
+                )
+                await db.execute(
+                    "DELETE FROM backfill_requests"
+                    " WHERE campaign_id = ?",
+                    (row["id"],),
+                )
+            await interaction.response.send_message(
+                f"Autopilot reset: {count} sessions + confirmations cleared. "
+                "Campaigns and rosters intact.",
+                ephemeral=True,
+            )
+
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
         log.info(
