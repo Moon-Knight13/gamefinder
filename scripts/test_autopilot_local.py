@@ -85,7 +85,7 @@ async def setup_test_db(db_path: str):
     return db, campaign_id
 
 
-def make_mock_bot(db):
+def make_mock_bot(db, *, cache_members=True):
     bot = MagicMock()
     bot.db = db
 
@@ -107,7 +107,7 @@ def make_mock_bot(db):
             dm_log.append({"user_id": uid, "kwargs": kwargs})
             embed = kwargs.get("embed")
             view = kwargs.get("view")
-            title = embed.title if embed else "no embed"
+            title = embed.title if embed else content or "no embed"
             buttons = []
             if view:
                 for item in view.children:
@@ -121,10 +121,20 @@ def make_mock_bot(db):
         return member
 
     members = {uid: make_member(uid) for uid in [CREATOR_ID] + PLAYER_IDS}
-    guild.get_member = lambda uid: members.get(uid)
+
+    if cache_members:
+        guild.get_member = lambda uid: members.get(uid)
+    else:
+        guild.get_member = lambda uid: None
+        print("  [cache_members=False — simulating no Members intent]")
 
     async def fetch_member(uid):
-        return members.get(uid)
+        m = members.get(uid)
+        if m:
+            print(f"    fetch_member({uid}) -> OK")
+        else:
+            print(f"    fetch_member({uid}) -> NOT FOUND")
+        return m
     guild.fetch_member = fetch_member
 
     # Mock event creation
@@ -186,33 +196,24 @@ async def run_check_phase(bot, simulate_confirms: int = 3):
     await _session_confirm_check(bot)
 
 
-async def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--phase", choices=["send", "check", "both"], default="both"
-    )
-    parser.add_argument(
-        "--confirms", type=int, default=3,
-        help="Number of players to simulate confirming (for check phase)",
-    )
-    args = parser.parse_args()
+async def run_scenario(label, db_path, cache_members=True, confirms=3):
+    print(f"\n{'='*60}")
+    print(f"SCENARIO: {label}")
+    print(f"{'='*60}")
 
-    db_path = "/tmp/autopilot_test.db"
-    print(f"Test DB: {db_path}")
-
-    # Clean slate
     Path(db_path).unlink(missing_ok=True)
 
     print("\n--- Setting up test data ---")
     db, campaign_id = await setup_test_db(db_path)
-    bot, dm_log = make_mock_bot(db)
+    bot, dm_log = make_mock_bot(db, cache_members=cache_members)
 
-    if args.phase in ("send", "both"):
-        await run_send_phase(bot)
-        print(f"\n  Total DMs sent: {len(dm_log)}")
+    await run_send_phase(bot)
+    print(f"\n  Total DMs sent: {len(dm_log)}")
 
-    if args.phase in ("check", "both"):
-        await run_check_phase(bot, simulate_confirms=args.confirms)
+    if dm_log:
+        await run_check_phase(bot, simulate_confirms=confirms)
+    else:
+        print("\n  SKIP check phase — no DMs sent")
 
     # Summary
     print("\n--- Final DB state ---")
@@ -225,8 +226,36 @@ async def main():
         c = dict(c)
         print(f"  Confirmation: user={c['user_id']}, status={c['status']}")
 
+    result = "PASS" if dm_log else "FAIL — no DMs sent"
+    print(f"\n  Result: {result}")
     await db.close()
-    print("\nDone.")
+    return len(dm_log) > 0
+
+
+async def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--confirms", type=int, default=3,
+        help="Number of players to simulate confirming",
+    )
+    args = parser.parse_args()
+
+    db_path = "/tmp/autopilot_test.db"
+
+    r1 = await run_scenario(
+        "Members cached (normal intent)",
+        db_path, cache_members=True, confirms=args.confirms,
+    )
+    r2 = await run_scenario(
+        "Members NOT cached (no Members intent — prod behavior)",
+        db_path, cache_members=False, confirms=args.confirms,
+    )
+
+    print(f"\n{'='*60}")
+    print("SUMMARY")
+    print(f"  Cached:    {'PASS' if r1 else 'FAIL'}")
+    print(f"  Uncached:  {'PASS' if r2 else 'FAIL'}")
+    print(f"{'='*60}")
 
 
 if __name__ == "__main__":

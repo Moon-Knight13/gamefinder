@@ -1127,11 +1127,7 @@ async def get_sessions_at_cutoff(
         " JOIN campaigns c ON s.campaign_id = c.id"
         " WHERE c.guild_id = ? AND c.auto_confirm = 1"
         " AND c.status = 'active' AND s.status = 'scheduled'"
-        " AND s.evaluated = 0"
-        " AND EXISTS ("
-        "   SELECT 1 FROM session_confirmations sc"
-        "   WHERE sc.session_id = s.id"
-        " )",
+        " AND s.evaluated = 0",
         (guild_id,),
     )
     return [dict(r) for r in rows]
