@@ -387,7 +387,12 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                     )
                     member = guild.get_member(member_row["user_id"])
                     if not member:
-                        continue
+                        try:
+                            member = await guild.fetch_member(
+                                member_row["user_id"]
+                            )
+                        except Exception:
+                            continue
                     try:
                         embed = discord.Embed(
                             title=f"Session {next_num} — {campaign['title']}",
@@ -497,6 +502,13 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                         )
 
                     creator = guild.get_member(sess["creator_id"])
+                    if not creator:
+                        try:
+                            creator = await guild.fetch_member(
+                                sess["creator_id"]
+                            )
+                        except Exception:
+                            creator = None
                     if creator:
                         import contextlib
 
@@ -539,6 +551,13 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                             })
 
                     creator = guild.get_member(sess["creator_id"])
+                    if not creator:
+                        try:
+                            creator = await guild.fetch_member(
+                                sess["creator_id"]
+                            )
+                        except Exception:
+                            creator = None
                     if creator:
                         try:
                             embed = discord.Embed(
