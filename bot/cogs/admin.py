@@ -720,8 +720,10 @@ class AdminCog(commands.Cog):
         if scope.value == "all":
             await queries.delete_guild_data(db, guild_id)
             await queries.ensure_guild(db, guild_id)
+            for feat in queries.VALID_FEATURES:
+                await queries.set_feature(db, guild_id, feat, True)
             await interaction.response.send_message(
-                "All data wiped. Guild re-initialized. "
+                "All data wiped. Guild re-initialized with all features ON. "
                 "Run `/setup` to reconfigure.",
                 ephemeral=True,
             )
