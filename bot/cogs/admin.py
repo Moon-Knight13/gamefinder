@@ -542,6 +542,7 @@ class AdminCog(commands.Cog):
             app_commands.Choice(name="check — evaluate quorum", value="check"),
             app_commands.Choice(name="both — send then check", value="both"),
             app_commands.Choice(name="diagnose — show state without acting", value="diagnose"),
+            app_commands.Choice(name="reset — clear stale sessions and retry", value="reset"),
         ]
     )
     async def autopilot_fire(
@@ -631,10 +632,53 @@ class AdminCog(commands.Cog):
                 continue
 
         if chosen == "diagnose":
+            # Show existing sessions/confirmations
+            sessions = await db.fetch_all(
+                "SELECT s.* FROM sessions s"
+                " JOIN campaigns c ON s.campaign_id = c.id"
+                " WHERE c.guild_id = ? AND s.status = 'scheduled'",
+                (guild_id,),
+            )
+            if sessions:
+                lines.append(f"\n**Pending sessions:** {len(sessions)}")
+                for s in sessions:
+                    confs = await db.fetch_all(
+                        "SELECT * FROM session_confirmations"
+                        " WHERE session_id = ?",
+                        (s["id"],),
+                    )
+                    lines.append(
+                        f"  Session #{s['id']}: campaign={s['campaign_id']}"
+                        f" date={s['date']} confirmations={len(confs)}"
+                    )
             await interaction.followup.send("\n".join(lines), ephemeral=True)
             return
 
         from bot.scheduler import _session_confirm_check, _session_confirm_send
+
+        if chosen == "reset":
+            await db.execute(
+                "DELETE FROM session_confirmations"
+                " WHERE session_id IN ("
+                "   SELECT s.id FROM sessions s"
+                "   JOIN campaigns c ON s.campaign_id = c.id"
+                "   WHERE c.guild_id = ? AND s.status = 'scheduled'"
+                " )",
+                (guild_id,),
+            )
+            await db.execute(
+                "DELETE FROM sessions WHERE id IN ("
+                "   SELECT s.id FROM sessions s"
+                "   JOIN campaigns c ON s.campaign_id = c.id"
+                "   WHERE c.guild_id = ? AND s.status = 'scheduled'"
+                ")",
+                (guild_id,),
+            )
+            lines.append("\n**Reset:** cleared stale sessions + confirmations")
+            await _session_confirm_send(self.bot)
+            lines.append("**Send phase executed** — check DMs")
+            await interaction.followup.send("\n".join(lines), ephemeral=True)
+            return
 
         if chosen in ("send", "both"):
             await _session_confirm_send(self.bot)

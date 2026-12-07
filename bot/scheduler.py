@@ -382,9 +382,6 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                 )
 
                 for member_row in active:
-                    await queries.create_confirmation(
-                        bot.db, sid, member_row["user_id"]
-                    )
                     member = guild.get_member(member_row["user_id"])
                     if not member:
                         try:
@@ -392,6 +389,10 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                                 member_row["user_id"]
                             )
                         except Exception:
+                            log.debug(
+                                "Cannot resolve member %d",
+                                member_row["user_id"],
+                            )
                             continue
                     try:
                         embed = discord.Embed(
@@ -406,6 +407,9 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                         embed.set_footer(text=f"Session #{sid}")
                         view = SessionConfirmView(bot.db)
                         await member.send(embed=embed, view=view)
+                        await queries.create_confirmation(
+                            bot.db, sid, member_row["user_id"]
+                        )
                     except discord.HTTPException:
                         log.debug(
                             "Could not DM user %d for session %d",
