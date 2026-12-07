@@ -478,30 +478,41 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                         " WHERE id = ?",
                         (sess["session_id"],),
                     )
-                    try:
-                        start_dt, end_dt = block_to_utc_range(
-                            session_date,
-                            sess["block"],
-                            config["timezone"],
-                            bc,
-                        )
-                        event = await guild.create_scheduled_event(
-                            name=f"{sess['title']} #{sess['session_number']}",
-                            description="Session confirmed via autopilot",
-                            start_time=start_dt,
-                            end_time=end_dt,
-                            entity_type=discord.EntityType.external,
-                            privacy_level=discord.PrivacyLevel.guild_only,
-                            location="Discord",
-                        )
+                    start_dt, end_dt = block_to_utc_range(
+                        session_date,
+                        sess["block"],
+                        config["timezone"],
+                        bc,
+                    )
+                    now_utc = datetime.datetime.now(datetime.UTC)
+                    event_created = False
+                    if start_dt > now_utc:
+                        try:
+                            await guild.create_scheduled_event(
+                                name=(
+                                    f"{sess['title']}"
+                                    f" #{sess['session_number']}"
+                                ),
+                                description=(
+                                    "Session confirmed via autopilot"
+                                ),
+                                start_time=start_dt,
+                                end_time=end_dt,
+                                entity_type=discord.EntityType.external,
+                                privacy_level=(
+                                    discord.PrivacyLevel.guild_only
+                                ),
+                                location="Discord",
+                            )
+                            event_created = True
+                        except Exception:
+                            log.exception(
+                                "Failed to create event for session %d",
+                                sess["session_id"],
+                            )
+                    else:
                         log.info(
-                            "Created event %d for session %d",
-                            event.id,
-                            sess["session_id"],
-                        )
-                    except Exception:
-                        log.exception(
-                            "Failed to create event for session %d",
+                            "Session %d start already passed, skipping event",
                             sess["session_id"],
                         )
 
@@ -513,6 +524,11 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                             )
                         except Exception:
                             creator = None
+                    event_note = (
+                        " Event created!"
+                        if event_created
+                        else " (no event — start time passed)"
+                    )
                     if creator:
                         import contextlib
 
@@ -520,7 +536,8 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                             await creator.send(
                                 f"Session **{sess['title']}** "
                                 f"#{sess['session_number']} confirmed! "
-                                f"{confirmed}/{sess['player_max']} attending."
+                                f"{confirmed}/{sess['player_max']} "
+                                f"attending.{event_note}"
                             )
                     log.info(
                         "Session %d confirmed: %d/%d",
