@@ -119,6 +119,8 @@ async def _game_reminders(bot: GameFinder) -> None:
             for game in all_games:
                 if game["slot_date"] != tomorrow:
                     continue
+                if game.get("reminder_sent"):
+                    continue
 
                 counts = await queries.get_rsvp_counts(bot.db, guild.id, game["id"])
                 going = counts.get("going", 0)
@@ -133,6 +135,10 @@ async def _game_reminders(bot: GameFinder) -> None:
                         f"\U0001f4cb **Prep reminder: {game['title']}** is tomorrow!\n\n"
                         f"✅ Going: {going}  |  \U0001f914 Maybe: {maybe}  |  ❌ Can't: {cant}\n"
                         f"{'Enough players!' if going >= game['player_cap'] else 'Below cap.'}"
+                    )
+                    await bot.db.execute(
+                        "UPDATE games SET reminder_sent = 1 WHERE id = ? AND guild_id = ?",
+                        (game["id"], guild.id),
                     )
                     log.info("Sent prep reminder for game #%d to %s", game["id"], creator)
                 except Exception:
@@ -168,6 +174,8 @@ async def _game_day_pings(bot: GameFinder) -> None:
             for game in all_games:
                 if game["slot_date"] != today:
                     continue
+                if game.get("day_ping_sent"):
+                    continue
 
                 rsvps = await queries.get_rsvps(bot.db, guild.id, game["id"])
                 going = [f"<@{r['user_id']}>" for r in rsvps if r["status"] == "going"]
@@ -180,6 +188,10 @@ async def _game_day_pings(bot: GameFinder) -> None:
                     parts.append(f"\U0001f914 Maybe — still in? {' '.join(maybe[:10])}")
 
                 await channel.send("\n".join(parts))
+                await bot.db.execute(
+                    "UPDATE games SET day_ping_sent = 1 WHERE id = ? AND guild_id = ?",
+                    (game["id"], guild.id),
+                )
                 log.info("Posted day-of ping for game #%d", game["id"])
         except Exception:
             log.exception("Failed to send day pings for guild %d", guild.id)

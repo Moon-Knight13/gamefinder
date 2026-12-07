@@ -528,6 +528,44 @@ class AdminCog(commands.Cog):
             ephemeral=True,
         )
 
+    @app_commands.command(
+        name="autopilot-fire",
+        description="[Admin] Manually trigger autopilot scheduler jobs now",
+    )
+    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.describe(
+        phase="Which scheduler phase to fire",
+    )
+    @app_commands.choices(
+        phase=[
+            app_commands.Choice(name="send — DM roster members", value="send"),
+            app_commands.Choice(name="check — evaluate quorum", value="check"),
+            app_commands.Choice(name="both — send then check", value="both"),
+        ]
+    )
+    async def autopilot_fire(
+        self,
+        interaction: discord.Interaction,
+        phase: app_commands.Choice[str] = None,
+    ) -> None:
+        from bot.scheduler import _session_confirm_check, _session_confirm_send
+
+        chosen = phase.value if phase else "both"
+        await interaction.response.defer(ephemeral=True)
+
+        results = []
+        if chosen in ("send", "both"):
+            await _session_confirm_send(self.bot)
+            results.append("send: DMs dispatched for eligible sessions")
+        if chosen in ("check", "both"):
+            await _session_confirm_check(self.bot)
+            results.append("check: quorum evaluated for cutoff-reached sessions")
+
+        await interaction.followup.send(
+            "**Autopilot fired**\n" + "\n".join(f"- {r}" for r in results),
+            ephemeral=True,
+        )
+
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
         log.info(

@@ -157,3 +157,60 @@ async def test_per_guild_isolation(guild_db):
         # Only guild_b should reach get_guild_config
         assert mock_cfg.call_count == 1
         assert mock_cfg.call_args[0][1] == guild_b
+
+
+# --- Idempotent ping/reminder (no duplicate sends on restart) ---
+
+
+async def test_day_ping_not_sent_twice(guild_db):
+    """day_ping_sent flag prevents duplicate channel pings on bot restart."""
+    import datetime
+
+    today = datetime.date.today().isoformat()
+    await queries.ensure_user(guild_db, 1)
+    game_id = await queries.create_game(
+        guild_db, GUILD_ID, 1, "Dupe Test", "", today, "evening", 5
+    )
+    await queries.upsert_rsvp(guild_db, GUILD_ID, game_id, 1, "going")
+
+    channel = SimpleNamespace(send=AsyncMock())
+    guild = _make_guild(GUILD_ID, channels={None: None})
+    guild.get_channel = lambda cid: channel
+
+    await guild_db.execute(
+        "UPDATE guilds SET scheduling_channel_id = ? WHERE guild_id = ?",
+        (12345, GUILD_ID),
+    )
+
+    bot = _make_bot(guild_db, [guild])
+
+    await _game_day_pings(bot)
+    assert channel.send.call_count == 1
+
+    # Second run — should not send again
+    await _game_day_pings(bot)
+    assert channel.send.call_count == 1
+
+
+async def test_reminder_not_sent_twice(guild_db):
+    """reminder_sent flag prevents duplicate DM reminders on bot restart."""
+    import datetime
+
+    tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    creator_id = 42
+    await queries.ensure_user(guild_db, creator_id)
+    await queries.create_game(
+        guild_db, GUILD_ID, creator_id, "Remind Test", "", tomorrow, "evening", 5
+    )
+
+    creator_mock = SimpleNamespace(send=AsyncMock())
+    guild = _make_guild(
+        GUILD_ID, members={creator_id: creator_mock}
+    )
+    bot = _make_bot(guild_db, [guild])
+
+    await _game_reminders(bot)
+    assert creator_mock.send.call_count == 1
+
+    await _game_reminders(bot)
+    assert creator_mock.send.call_count == 1

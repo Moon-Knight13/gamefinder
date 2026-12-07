@@ -242,6 +242,18 @@ class Database:
             )
             await self._conn.commit()
 
+        # v10: idempotent ping/reminder flags on games
+        game_cols = await self._conn.execute("PRAGMA table_info(games)")
+        game_col_names = {r[1] for r in await game_cols.fetchall()}
+        if "reminder_sent" not in game_col_names:
+            await self._conn.execute(
+                "ALTER TABLE games ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 0"
+            )
+            await self._conn.execute(
+                "ALTER TABLE games ADD COLUMN day_ping_sent INTEGER NOT NULL DEFAULT 0"
+            )
+            await self._conn.commit()
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS guilds (
