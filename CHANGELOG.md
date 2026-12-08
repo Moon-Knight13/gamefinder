@@ -16,6 +16,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - `/campaign-status` now shows next session confirmation counts
 - `session_autopilot` feature toggle (off by default, opt-in)
 - `session_confirmations` and `backfill_requests` database tables
+- Campaign creation from `/windows` now includes autopilot toggle and cadence selection
+- Game and campaign confirmation embeds show player preference tag breakdown
 
 ## [0.2.0] — 2026-12-06
 

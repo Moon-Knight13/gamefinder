@@ -143,3 +143,19 @@ def test_tag_breakdown_empty():
 
     assert format_tag_breakdown([]) == ""
     assert format_tag_breakdown([{"user_id": 1, "tag_name": None, "category": None}]) == ""
+
+
+def test_parse_autopilot_no():
+    from bot.cogs.windows import _parse_autopilot_field
+
+    enabled, cadence = _parse_autopilot_field("no")
+    assert enabled is False
+    assert cadence == "weekly"
+
+
+def test_parse_autopilot_invalid_cadence():
+    from bot.cogs.windows import _parse_autopilot_field
+
+    enabled, cadence = _parse_autopilot_field("yes monthly")
+    assert enabled is True
+    assert cadence == "weekly"

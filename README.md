@@ -150,7 +150,7 @@
 | `/available-import` | Import from .ics calendar file |
 | `/timezone` | Set your timezone (IANA name) |
 | `/data-delete` | Delete all your data (with confirmation) |
-| `/windows` | See oneshot + campaign windows with Post Game buttons |
+| `/windows` | See oneshot + campaign windows with Post Game buttons; campaign creation includes autopilot setup |
 | `/whofree` | List who's free for a specific date + block |
 | `/game-create` | Post a new game (or use Post Game button from `/windows`) |
 | `/game-edit` | Edit a game you created |
