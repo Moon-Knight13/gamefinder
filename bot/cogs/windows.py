@@ -551,6 +551,18 @@ class CombinedWindowsView(discord.ui.LayoutView):
         return callback
 
 
+def _parse_autopilot_field(value: str) -> tuple[bool, str]:
+    """Parse combined autopilot+cadence field: 'yes weekly', 'no', 'yes biweekly', etc."""
+    parts = value.strip().lower().split()
+    if not parts:
+        return (True, "weekly")
+    enabled = parts[0] != "no"
+    cadence = "weekly"
+    if len(parts) >= 2 and parts[1] == "biweekly":
+        cadence = "biweekly"
+    return (enabled, cadence)
+
+
 class CampaignPostModal(discord.ui.Modal):
     """Quick campaign creation from /windows."""
 
@@ -578,6 +590,13 @@ class CampaignPostModal(discord.ui.Modal):
         default="6",
         max_length=2,
     )
+    autopilot = discord.ui.TextInput(
+        label="Autopilot + Cadence (yes weekly / no / yes biweekly)",
+        placeholder="yes weekly",
+        default="yes weekly",
+        max_length=20,
+        required=False,
+    )
 
     def __init__(
         self, bot, guild_id: int, weekday: int, block: str, consistent_count: int, **kwargs
@@ -599,6 +618,8 @@ class CampaignPostModal(discord.ui.Modal):
         except ValueError:
             max_players = 6
 
+        autopilot_enabled, cadence = _parse_autopilot_field(self.autopilot.value or "")
+
         campaign_id = await queries.create_campaign(
             self.bot_ref.db,
             guild_id=interaction.guild_id,
@@ -608,9 +629,15 @@ class CampaignPostModal(discord.ui.Modal):
             day_of_week=self.weekday,
             block=self.block,
             session_count=session_count,
+            cadence=cadence,
             player_min=3,
             player_max=max_players,
         )
+
+        if autopilot_enabled:
+            await queries.update_campaign_autopilot(
+                self.bot_ref.db, campaign_id, interaction.guild_id, auto_confirm=1
+            )
 
         await queries.add_to_roster(
             self.bot_ref.db, interaction.guild_id, campaign_id, interaction.user.id
@@ -637,12 +664,17 @@ class CampaignPostModal(discord.ui.Modal):
                 post_channel = ch
 
         view = RosterView(self.bot_ref.db)
+        autopilot_note = ""
+        if autopilot_enabled:
+            autopilot_note = f"\n\U0001f916 Autopilot **enabled** ({cadence})"
+
         if post_channel == interaction.channel:
             msg = await interaction.followup.send(embed=embed, view=view, wait=True)
         else:
             msg = await post_channel.send(embed=embed, view=view)
             await interaction.followup.send(
-                f"Campaign **{self.campaign_title.value}** posted in {post_channel.mention}!",
+                f"Campaign **{self.campaign_title.value}** posted in "
+                f"{post_channel.mention}!{autopilot_note}",
                 ephemeral=True,
             )
 

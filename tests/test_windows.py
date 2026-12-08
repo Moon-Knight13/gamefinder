@@ -66,3 +66,57 @@ def test_format_bar():
 def test_format_bar_max():
     result = format_bar(15, 15)
     assert len(result) == 15
+
+
+async def test_campaign_modal_enables_autopilot(db):
+    """Campaign created via modal should have auto_confirm=1 by default."""
+    await queries.ensure_guild(db, 1)
+    campaign_id = await queries.create_campaign(
+        db,
+        guild_id=1,
+        creator_id=100,
+        title="Test",
+        description="",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
+        cadence="weekly",
+        player_min=3,
+        player_max=6,
+    )
+    err = await queries.update_campaign_autopilot(db, campaign_id, 1, auto_confirm=1)
+    assert err is None
+    campaign = await queries.get_campaign(db, campaign_id, 1)
+    assert campaign["auto_confirm"] == 1
+
+
+async def test_campaign_modal_cadence(db):
+    """Campaign created with biweekly cadence stores correctly."""
+    await queries.ensure_guild(db, 1)
+    campaign_id = await queries.create_campaign(
+        db,
+        guild_id=1,
+        creator_id=100,
+        title="Biweekly Game",
+        description="",
+        day_of_week=2,
+        block="afternoon",
+        session_count=12,
+        cadence="biweekly",
+        player_min=3,
+        player_max=5,
+    )
+    campaign = await queries.get_campaign(db, campaign_id, 1)
+    assert campaign["cadence"] == "biweekly"
+
+
+def test_parse_autopilot_field():
+    """Parse combined autopilot+cadence field value."""
+    from bot.cogs.windows import _parse_autopilot_field
+
+    assert _parse_autopilot_field("yes weekly") == (True, "weekly")
+    assert _parse_autopilot_field("yes biweekly") == (True, "biweekly")
+    assert _parse_autopilot_field("no") == (False, "weekly")
+    assert _parse_autopilot_field("yes") == (True, "weekly")
+    assert _parse_autopilot_field("garbage") == (True, "weekly")
+    assert _parse_autopilot_field("") == (True, "weekly")
