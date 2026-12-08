@@ -690,6 +690,89 @@ class AdminCog(commands.Cog):
         await interaction.followup.send("\n".join(lines), ephemeral=True)
 
     @app_commands.command(
+        name="dev-seed",
+        description="[Admin] Seed test data: availability, tags, features for /windows testing",
+    )
+    @app_commands.default_permissions(manage_guild=True)
+    async def dev_seed(self, interaction: discord.Interaction) -> None:
+        guild_id = interaction.guild_id
+        db = self.bot.db
+        caller = interaction.user.id
+        await interaction.response.defer(ephemeral=True)
+
+        # Enable all features
+        for feat in queries.VALID_FEATURES:
+            await queries.set_feature(db, guild_id, feat, True)
+
+        today = datetime.date.today()
+        tomorrow = today + datetime.timedelta(days=1)
+        fake_users = [caller, caller + 1, caller + 2, caller + 3, caller + 4]
+        for uid in fake_users:
+            await queries.ensure_user(db, uid)
+
+        # Oneshot: tomorrow + day after, evening — all 5 users
+        for days_ahead in [1, 2, 3]:
+            d = (today + datetime.timedelta(days=days_ahead)).isoformat()
+            for uid in fake_users:
+                await queries.upsert_availability(db, guild_id, uid, d, "evening")
+
+        # Campaign-viable: same weekday as tomorrow, 3 consecutive weeks, evening
+        next_occurrence = tomorrow
+        for week in range(3):
+            d = (next_occurrence + datetime.timedelta(weeks=week)).isoformat()
+            for uid in fake_users[:4]:
+                await queries.upsert_availability(db, guild_id, uid, d, "evening")
+
+        # Also seed some afternoon slots for variety
+        for week in range(3):
+            d = (next_occurrence + datetime.timedelta(weeks=week)).isoformat()
+            for uid in fake_users[:3]:
+                await queries.upsert_availability(db, guild_id, uid, d, "afternoon")
+
+        # Tags: create system + tone tags, assign to fake users
+        tag_ids = []
+        for cat, name in [
+            ("system", "D&D 5e"),
+            ("system", "Pathfinder"),
+            ("tone", "Serious"),
+            ("tone", "Casual"),
+        ]:
+            tid = await queries.create_tag(db, guild_id, cat, name, caller)
+            if tid:
+                tag_ids.append((cat, name, tid))
+
+        # Assign tags to users
+        dnd_id = next((t[2] for t in tag_ids if t[1] == "D&D 5e"), None)
+        pf_id = next((t[2] for t in tag_ids if t[1] == "Pathfinder"), None)
+        serious_id = next((t[2] for t in tag_ids if t[1] == "Serious"), None)
+        casual_id = next((t[2] for t in tag_ids if t[1] == "Casual"), None)
+
+        assignments = {
+            fake_users[0]: [dnd_id, serious_id],
+            fake_users[1]: [dnd_id, casual_id],
+            fake_users[2]: [dnd_id, serious_id],
+            fake_users[3]: [pf_id, casual_id],
+            fake_users[4]: [pf_id],
+        }
+        for uid, tids in assignments.items():
+            valid = [t for t in tids if t is not None]
+            if valid:
+                await queries.set_player_tags(db, guild_id, uid, valid)
+
+        day_name = tomorrow.strftime("%A")
+        lines = [
+            "**Test data seeded:**",
+            f"- 5 users with availability (next 3 days evening + 3 weeks {day_name})",
+            f"- Campaign-viable: {day_name} evening (4), {day_name} afternoon (3)",
+            "- Tags: D&D 5e, Pathfinder, Serious, Casual — assigned to users",
+            "- All features enabled",
+            "",
+            "**Test with:** `/windows`",
+            "**Clean up:** `/dev-reset scope:all`",
+        ]
+        await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+    @app_commands.command(
         name="dev-reset",
         description="[Admin] Wipe all game/campaign/autopilot data for this server",
     )
