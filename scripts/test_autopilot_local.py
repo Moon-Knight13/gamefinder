@@ -14,7 +14,7 @@ import asyncio
 import datetime
 import sys
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -175,7 +175,7 @@ async def run_check_phase(bot, simulate_confirms: int = 3):
     session_id = row["id"]
 
     # Simulate player confirmations
-    for i, uid in enumerate(PLAYER_IDS[:simulate_confirms]):
+    for _i, uid in enumerate(PLAYER_IDS[:simulate_confirms]):
         from bot.db.queries import update_confirmation
         await update_confirmation(db, session_id, uid, "confirmed")
         print(f"  Player_{uid} confirmed")
@@ -201,7 +201,9 @@ async def run_scenario(label, db_path, cache_members=True, confirms=3):
     print(f"SCENARIO: {label}")
     print(f"{'='*60}")
 
-    Path(db_path).unlink(missing_ok=True)
+    import os
+    if os.path.exists(db_path):  # noqa: ASYNC240
+        os.unlink(db_path)  # noqa: ASYNC240
 
     print("\n--- Setting up test data ---")
     db, campaign_id = await setup_test_db(db_path)
@@ -220,7 +222,10 @@ async def run_scenario(label, db_path, cache_members=True, confirms=3):
     sessions = await db.fetch_all("SELECT * FROM sessions")
     for s in sessions:
         s = dict(s)
-        print(f"  Session #{s['id']}: date={s['date']}, status={s['status']}, evaluated={s['evaluated']}")
+        print(
+            f"  Session #{s['id']}: date={s['date']},"
+            f" status={s['status']}, evaluated={s['evaluated']}"
+        )
     confs = await db.fetch_all("SELECT * FROM session_confirmations")
     for c in confs:
         c = dict(c)
