@@ -634,6 +634,8 @@ class CampaignPostModal(discord.ui.Modal):
 
         autopilot_enabled, cadence = _parse_autopilot_field(self.autopilot.value or "")
 
+        await interaction.response.defer()
+
         campaign_id = await queries.create_campaign(
             self.bot_ref.db,
             guild_id=interaction.guild_id,
@@ -687,8 +689,6 @@ class CampaignPostModal(discord.ui.Modal):
 
         embed.set_footer(text=f"Campaign #{campaign_id} · by {interaction.user.display_name}")
 
-        await interaction.response.defer()
-
         post_channel = interaction.channel
         if config and config["scheduling_channel_id"]:
             ch = interaction.guild.get_channel(config["scheduling_channel_id"])
@@ -702,6 +702,8 @@ class CampaignPostModal(discord.ui.Modal):
 
         if post_channel == interaction.channel:
             msg = await interaction.followup.send(embed=embed, view=view, wait=True)
+            if autopilot_note:
+                await interaction.followup.send(autopilot_note, ephemeral=True)
         else:
             msg = await post_channel.send(embed=embed, view=view)
             await interaction.followup.send(
