@@ -310,6 +310,20 @@ class GamePostModal(discord.ui.Modal):
             from bot.cogs.games import RSVPView, _format_rsvp_field
 
             embed.add_field(name="RSVPs", value=_format_rsvp_field({}), inline=False)
+
+            prefs_on = await queries.is_feature_enabled(
+                self.bot_ref.db, interaction.guild_id, "game_preferences"
+            )
+            if prefs_on:
+                tag_rows = await queries.get_slot_tag_breakdown(
+                    self.bot_ref.db, interaction.guild_id, self.date_str, self.block
+                )
+                tag_line = format_tag_breakdown(tag_rows)
+                if tag_line:
+                    embed.add_field(
+                        name="Player Preferences", value=tag_line, inline=False
+                    )
+
             embed.set_footer(text=f"Game #{game_id} · by {interaction.user.display_name}")
 
             post_channel = None
@@ -653,6 +667,24 @@ class CampaignPostModal(discord.ui.Modal):
         from bot.cogs.campaigns import RosterView, _campaign_embed
 
         embed = _campaign_embed(campaign, config, 1)
+
+        prefs_on = await queries.is_feature_enabled(
+            self.bot_ref.db, interaction.guild_id, "game_preferences"
+        )
+        if prefs_on:
+            sample_date = datetime.date.today()
+            while sample_date.weekday() != self.weekday:
+                sample_date += datetime.timedelta(days=1)
+            tag_rows = await queries.get_slot_tag_breakdown(
+                self.bot_ref.db, interaction.guild_id,
+                sample_date.isoformat(), self.block,
+            )
+            tag_line = format_tag_breakdown(tag_rows)
+            if tag_line:
+                embed.add_field(
+                    name="Player Preferences", value=tag_line, inline=False
+                )
+
         embed.set_footer(text=f"Campaign #{campaign_id} · by {interaction.user.display_name}")
 
         await interaction.response.defer()

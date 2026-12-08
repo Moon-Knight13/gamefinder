@@ -120,3 +120,26 @@ def test_parse_autopilot_field():
     assert _parse_autopilot_field("yes") == (True, "weekly")
     assert _parse_autopilot_field("garbage") == (True, "weekly")
     assert _parse_autopilot_field("") == (True, "weekly")
+
+
+def test_tag_breakdown_in_embed():
+    """Tag breakdown should format correctly for embed display."""
+    from bot.cogs.windows import format_tag_breakdown
+
+    rows = [
+        {"user_id": 1, "tag_name": "D&D 5e", "category": "system"},
+        {"user_id": 2, "tag_name": "D&D 5e", "category": "system"},
+        {"user_id": 3, "tag_name": "Pathfinder", "category": "system"},
+        {"user_id": 1, "tag_name": "Serious", "category": "tone"},
+    ]
+    result = format_tag_breakdown(rows)
+    assert "D&D 5e ×2" in result
+    assert "Pathfinder ×1" in result
+    assert "Serious ×1" in result
+
+
+def test_tag_breakdown_empty():
+    from bot.cogs.windows import format_tag_breakdown
+
+    assert format_tag_breakdown([]) == ""
+    assert format_tag_breakdown([{"user_id": 1, "tag_name": None, "category": None}]) == ""
