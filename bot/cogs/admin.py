@@ -576,9 +576,7 @@ class AdminCog(commands.Cog):
             )
             for c in all_camps:
                 ac = c["auto_confirm"]
-                lines.append(
-                    f"  #{c['id']} {c['title']} — auto={ac}, status={c['status']}"
-                )
+                lines.append(f"  #{c['id']} {c['title']} — auto={ac}, status={c['status']}")
             if not all_camps:
                 lines.append("  No campaigns exist. Create one with `/campaign-create`")
             await interaction.followup.send("\n".join(lines), ephemeral=True)
@@ -600,7 +598,10 @@ class AdminCog(commands.Cog):
                 continue
 
             future_dates = _session_dates(
-                dt.date.today(), campaign["day_of_week"], campaign["cadence"], 2,
+                dt.date.today(),
+                campaign["day_of_week"],
+                campaign["cadence"],
+                2,
             )
             if not future_dates:
                 lines.append("  SKIP: no future dates found")
@@ -643,8 +644,7 @@ class AdminCog(commands.Cog):
                 lines.append(f"\n**Pending sessions:** {len(sessions)}")
                 for s in sessions:
                     confs = await db.fetch_all(
-                        "SELECT * FROM session_confirmations"
-                        " WHERE session_id = ?",
+                        "SELECT * FROM session_confirmations WHERE session_id = ?",
                         (s["id"],),
                     )
                     lines.append(
@@ -823,8 +823,7 @@ class AdminCog(commands.Cog):
                 )
                 for s in sids:
                     await db.execute(
-                        "DELETE FROM session_confirmations"
-                        " WHERE session_id = ?",
+                        "DELETE FROM session_confirmations WHERE session_id = ?",
                         (s["id"],),
                     )
                     count += 1
@@ -833,8 +832,7 @@ class AdminCog(commands.Cog):
                     (row["id"],),
                 )
                 await db.execute(
-                    "DELETE FROM backfill_requests"
-                    " WHERE campaign_id = ?",
+                    "DELETE FROM backfill_requests WHERE campaign_id = ?",
                     (row["id"],),
                 )
             await interaction.response.send_message(

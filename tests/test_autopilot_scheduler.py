@@ -30,9 +30,7 @@ def _make_guild(guild_id, members=None):
         id=guild_id,
         name=f"Guild-{guild_id}",
         get_member=lambda uid: member_map.get(uid),
-        create_scheduled_event=AsyncMock(
-            return_value=SimpleNamespace(id=99999)
-        ),
+        create_scheduled_event=AsyncMock(return_value=SimpleNamespace(id=99999)),
     )
     return guild
 
@@ -47,8 +45,14 @@ async def _setup(db, lead_time_days=7):
         await queries.ensure_user(db, uid)
     await queries.set_feature(db, GUILD_ID, "session_autopilot", True)
     cid = await queries.create_campaign(
-        db, GUILD_ID, DM_ID, "Friday D&D", "",
-        day_of_week=4, block="evening", session_count=8,
+        db,
+        GUILD_ID,
+        DM_ID,
+        "Friday D&D",
+        "",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
     )
     await db.execute(
         "UPDATE campaigns SET auto_confirm=1, lead_time_days=? WHERE id=?",
@@ -95,9 +99,7 @@ async def test_session_confirm_send_skips_already_notified(db):
 async def test_quorum_met_updates_session(db):
     cid = await _setup(db, lead_time_days=7)
     yesterday = datetime.date.today() - datetime.timedelta(days=1)
-    await db.execute(
-        "UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,)
-    )
+    await db.execute("UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,))
     sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
     for uid in (P1, P2, P3):
         await queries.create_confirmation(db, sid, uid)
@@ -116,9 +118,7 @@ async def test_quorum_met_updates_session(db):
 async def test_quorum_not_met_keeps_scheduled(db):
     cid = await _setup(db, lead_time_days=7)
     yesterday = datetime.date.today() - datetime.timedelta(days=1)
-    await db.execute(
-        "UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,)
-    )
+    await db.execute("UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,))
     sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
     await queries.create_confirmation(db, sid, P1)
     await queries.update_confirmation(db, sid, P1, "confirmed")

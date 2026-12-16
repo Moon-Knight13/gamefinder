@@ -320,9 +320,7 @@ class GamePostModal(discord.ui.Modal):
                 )
                 tag_line = format_tag_breakdown(tag_rows)
                 if tag_line:
-                    embed.add_field(
-                        name="Player Preferences", value=tag_line, inline=False
-                    )
+                    embed.add_field(name="Player Preferences", value=tag_line, inline=False)
 
             embed.set_footer(text=f"Game #{game_id} · by {interaction.user.display_name}")
 
@@ -678,14 +676,14 @@ class CampaignPostModal(discord.ui.Modal):
             while sample_date.weekday() != self.weekday:
                 sample_date += datetime.timedelta(days=1)
             tag_rows = await queries.get_slot_tag_breakdown(
-                self.bot_ref.db, interaction.guild_id,
-                sample_date.isoformat(), self.block,
+                self.bot_ref.db,
+                interaction.guild_id,
+                sample_date.isoformat(),
+                self.block,
             )
             tag_line = format_tag_breakdown(tag_rows)
             if tag_line:
-                embed.add_field(
-                    name="Player Preferences", value=tag_line, inline=False
-                )
+                embed.add_field(name="Player Preferences", value=tag_line, inline=False)
 
         embed.set_footer(text=f"Campaign #{campaign_id} · by {interaction.user.display_name}")
 

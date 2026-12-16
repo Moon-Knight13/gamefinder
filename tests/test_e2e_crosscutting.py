@@ -98,6 +98,6 @@ async def test_all_gated_commands_reject_when_disabled(harness):
             await cmd.callback(cog, inter, day="2026-12-20", block=MockChoice("Morning", "morning"))
         else:
             await cmd.callback(cog, inter)
-        assert (
-            "disabled" in inter.response.last_send["content"].lower()
-        ), f"/{cmd_name} should reject when feature disabled"
+        assert "disabled" in inter.response.last_send["content"].lower(), (
+            f"/{cmd_name} should reject when feature disabled"
+        )

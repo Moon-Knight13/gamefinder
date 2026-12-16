@@ -23,9 +23,7 @@ CUTOFF_OPTIONS = [12, 24, 48]
 class AutopilotSettingsView(discord.ui.View):
     """Button-based autopilot config. Ephemeral, sent to campaign creator."""
 
-    def __init__(
-        self, db, campaign_id: int, guild_id: int
-    ) -> None:
+    def __init__(self, db, campaign_id: int, guild_id: int) -> None:
         super().__init__(timeout=120)
         self.db = db
         self.campaign_id = campaign_id
@@ -87,33 +85,24 @@ class AutopilotSettingsView(discord.ui.View):
         async def callback(interaction: discord.Interaction) -> None:
             self.lead_time = days
             self._rebuild_buttons()
-            campaign = await queries.get_campaign(
-                self.db, self.campaign_id, self.guild_id
-            )
-            await interaction.response.edit_message(
-                embed=self.build_embed(campaign), view=self
-            )
+            campaign = await queries.get_campaign(self.db, self.campaign_id, self.guild_id)
+            await interaction.response.edit_message(embed=self.build_embed(campaign), view=self)
+
         return callback
 
     def _make_cutoff_callback(self, hours: int):
         async def callback(interaction: discord.Interaction) -> None:
             self.cutoff = hours
             self._rebuild_buttons()
-            campaign = await queries.get_campaign(
-                self.db, self.campaign_id, self.guild_id
-            )
-            await interaction.response.edit_message(
-                embed=self.build_embed(campaign), view=self
-            )
+            campaign = await queries.get_campaign(self.db, self.campaign_id, self.guild_id)
+            await interaction.response.edit_message(embed=self.build_embed(campaign), view=self)
+
         return callback
 
     async def _confirm(self, interaction: discord.Interaction) -> None:
         if self.lead_time * 24 <= self.cutoff:
             await interaction.response.edit_message(
-                content=(
-                    f"Lead time ({self.lead_time}d) must exceed "
-                    f"cutoff ({self.cutoff}h)."
-                ),
+                content=(f"Lead time ({self.lead_time}d) must exceed cutoff ({self.cutoff}h)."),
                 embed=None,
                 view=None,
             )
@@ -127,9 +116,7 @@ class AutopilotSettingsView(discord.ui.View):
             lead_time_days=self.lead_time,
             rsvp_cutoff_hours=self.cutoff,
         )
-        await queries.set_feature(
-            self.db, self.guild_id, "session_autopilot", True
-        )
+        await queries.set_feature(self.db, self.guild_id, "session_autopilot", True)
         await interaction.response.edit_message(
             content=(
                 f"⚡ **Autopilot ON** — "
@@ -162,22 +149,16 @@ class AutopilotSettingsView(discord.ui.View):
         embed.add_field(
             name=f"\U0001f4c5 Ask how far ahead? [{self.lead_time}d]",
             value=" / ".join(
-                f"**{d}d**" if d == self.lead_time else f"{d}d"
-                for d in LEAD_TIME_OPTIONS
+                f"**{d}d**" if d == self.lead_time else f"{d}d" for d in LEAD_TIME_OPTIONS
             ),
             inline=False,
         )
         embed.add_field(
             name=f"⏰ Deadline to respond? [{self.cutoff}h]",
-            value=" / ".join(
-                f"**{h}h**" if h == self.cutoff else f"{h}h"
-                for h in CUTOFF_OPTIONS
-            ),
+            value=" / ".join(f"**{h}h**" if h == self.cutoff else f"{h}h" for h in CUTOFF_OPTIONS),
             inline=False,
         )
-        embed.set_footer(
-            text=f"Campaign #{self.campaign_id} · Currently {status}"
-        )
+        embed.set_footer(text=f"Campaign #{self.campaign_id} · Currently {status}")
         return embed
 
 
@@ -206,9 +187,7 @@ class SessionConfirmView(discord.ui.View):
         if not session_id:
             await interaction.response.send_message("Session not found.", ephemeral=True)
             return
-        sess = await self.db.fetch_one(
-            "SELECT status FROM sessions WHERE id = ?", (session_id,)
-        )
+        sess = await self.db.fetch_one("SELECT status FROM sessions WHERE id = ?", (session_id,))
         if not sess or sess["status"] != "scheduled":
             await interaction.response.send_message(
                 "This session is no longer active.", ephemeral=True
@@ -230,9 +209,7 @@ class SessionConfirmView(discord.ui.View):
         if not session_id:
             await interaction.response.send_message("Session not found.", ephemeral=True)
             return
-        sess = await self.db.fetch_one(
-            "SELECT status FROM sessions WHERE id = ?", (session_id,)
-        )
+        sess = await self.db.fetch_one("SELECT status FROM sessions WHERE id = ?", (session_id,))
         if not sess or sess["status"] != "scheduled":
             await interaction.response.send_message(
                 "This session is no longer active.", ephemeral=True
@@ -310,8 +287,7 @@ class RescheduleButton(discord.ui.Button):
                 )
                 return
         await db.execute(
-            "UPDATE sessions SET date = ?, status = 'scheduled', evaluated = 0"
-            " WHERE id = ?",
+            "UPDATE sessions SET date = ?, status = 'scheduled', evaluated = 0 WHERE id = ?",
             (self.new_date, self.session_id),
         )
         await db.execute(
@@ -326,9 +302,7 @@ class RescheduleButton(discord.ui.Button):
         if sess:
             guild_id = sess["guild_id"]
             roster = await queries.get_roster(db, guild_id, sess["campaign_id"])
-            guild = next(
-                (g for g in interaction.client.guilds if g.id == guild_id), None
-            )
+            guild = next((g for g in interaction.client.guilds if g.id == guild_id), None)
             if guild:
                 for row in roster:
                     member = guild.get_member(row["user_id"])
@@ -386,9 +360,7 @@ class CancelSessionButton(discord.ui.Button):
         if sess:
             guild_id = sess["guild_id"]
             roster = await queries.get_roster(db, guild_id, sess["campaign_id"])
-            guild = next(
-                (g for g in interaction.client.guilds if g.id == guild_id), None
-            )
+            guild = next((g for g in interaction.client.guilds if g.id == guild_id), None)
             if guild:
                 for row in roster:
                     member = guild.get_member(row["user_id"])
@@ -515,9 +487,7 @@ class BackfillApprovalView(discord.ui.View):
         if not request_id:
             await interaction.response.send_message("Request not found.", ephemeral=True)
             return
-        req = await self.db.fetch_one(
-            "SELECT * FROM backfill_requests WHERE id = ?", (request_id,)
-        )
+        req = await self.db.fetch_one("SELECT * FROM backfill_requests WHERE id = ?", (request_id,))
         if not req or req["status"] != "pending":
             await interaction.response.send_message("Request already resolved.", ephemeral=True)
             return
@@ -606,9 +576,7 @@ class AdvertiseView(discord.ui.View):
         style=discord.ButtonStyle.green,
         emoji="\U0001f4e2",
     )
-    async def advertise(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ):
+    async def advertise(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_message(
             "Posting vacancy to scheduling channel...", ephemeral=True
         )
@@ -620,9 +588,7 @@ class AdvertiseView(discord.ui.View):
         label="Not Now",
         style=discord.ButtonStyle.grey,
     )
-    async def not_now(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ):
+    async def not_now(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_message("OK.", ephemeral=True)
         self.stop()
 
@@ -650,8 +616,7 @@ async def check_vacancy(bot, guild_id: int, campaign_id: int) -> None:
         embed = discord.Embed(
             title=f"Roster below minimum — {campaign['title']}",
             description=(
-                f"**{active_count}/{campaign['player_min']}** players. "
-                "Advertise the open seat?"
+                f"**{active_count}/{campaign['player_min']}** players. Advertise the open seat?"
             ),
             color=0xF0A020,
         )
@@ -698,8 +663,7 @@ async def post_backfill(bot, guild_id: int, campaign_id: int) -> None:
         matched = set()
         for uid in candidate_ids:
             player_tags = await bot.db.fetch_all(
-                "SELECT tag_id FROM player_tags"
-                " WHERE guild_id = ? AND user_id = ?",
+                "SELECT tag_id FROM player_tags WHERE guild_id = ? AND user_id = ?",
                 (guild_id, uid),
             )
             player_tag_ids = {r["tag_id"] for r in player_tags}
@@ -708,16 +672,19 @@ async def post_backfill(bot, guild_id: int, campaign_id: int) -> None:
         candidate_ids = matched
 
     day_name = [
-        "Monday", "Tuesday", "Wednesday", "Thursday",
-        "Friday", "Saturday", "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
     ][campaign["day_of_week"]]
 
     tag_names = [t["name"] for t in campaign_tags] if campaign_tags else []
     tag_str = " · ".join(tag_names) if tag_names else "Any"
 
-    slots_needed = campaign["player_min"] - sum(
-        1 for r in roster if r["status"] == "active"
-    )
+    slots_needed = campaign["player_min"] - sum(1 for r in roster if r["status"] == "active")
 
     embed = discord.Embed(
         title=f"Player needed — {campaign['title']}",

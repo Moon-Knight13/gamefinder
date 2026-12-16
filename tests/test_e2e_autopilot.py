@@ -43,9 +43,7 @@ def _make_guild(members=None, channel=None):
         name="E2E-Guild",
         get_member=lambda uid: member_map.get(uid),
         get_channel=lambda cid: channel,
-        create_scheduled_event=AsyncMock(
-            return_value=SimpleNamespace(id=99999)
-        ),
+        create_scheduled_event=AsyncMock(return_value=SimpleNamespace(id=99999)),
     )
     return guild
 
@@ -87,8 +85,14 @@ async def _setup(db, lead_time_days=7, player_min=3):
         await queries.ensure_user(db, uid)
     await queries.set_feature(db, GUILD, "session_autopilot", True)
     cid = await queries.create_campaign(
-        db, GUILD, DM, "Friday D&D", "",
-        day_of_week=4, block="evening", session_count=8,
+        db,
+        GUILD,
+        DM,
+        "Friday D&D",
+        "",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
         player_min=player_min,
     )
     await db.execute(

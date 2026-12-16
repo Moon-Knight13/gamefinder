@@ -160,24 +160,16 @@ class RosterView(discord.ui.View):
         custom_id="campaign:autopilot",
         emoji="⚡",
     )
-    async def autopilot(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ):
+    async def autopilot(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not self.db:
             self.db = interaction.client.db
         campaign_id = self._extract_id(interaction.message)
         if not campaign_id:
-            await interaction.response.send_message(
-                "Campaign not found.", ephemeral=True
-            )
+            await interaction.response.send_message("Campaign not found.", ephemeral=True)
             return
-        campaign = await queries.get_campaign(
-            self.db, campaign_id, interaction.guild_id
-        )
+        campaign = await queries.get_campaign(self.db, campaign_id, interaction.guild_id)
         if not campaign:
-            await interaction.response.send_message(
-                "Campaign not found.", ephemeral=True
-            )
+            await interaction.response.send_message("Campaign not found.", ephemeral=True)
             return
         if campaign["creator_id"] != interaction.user.id:
             await interaction.response.send_message(
@@ -187,13 +179,9 @@ class RosterView(discord.ui.View):
             return
         from bot.cogs.autopilot import AutopilotSettingsView
 
-        view = AutopilotSettingsView(
-            self.db, campaign_id, interaction.guild_id
-        )
+        view = AutopilotSettingsView(self.db, campaign_id, interaction.guild_id)
         embed = view.build_embed(campaign)
-        await interaction.response.send_message(
-            embed=embed, view=view, ephemeral=True
-        )
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     async def _handle(self, interaction: discord.Interaction, action: str) -> None:
         if not self.db:
@@ -231,14 +219,10 @@ class RosterView(discord.ui.View):
             await interaction.response.send_message(
                 f"\U0001f44b Left **{campaign['title']}** roster.", ephemeral=True
             )
-            if await queries.is_feature_enabled(
-                self.db, interaction.guild_id, "session_autopilot"
-            ):
+            if await queries.is_feature_enabled(self.db, interaction.guild_id, "session_autopilot"):
                 from bot.cogs.autopilot import check_vacancy
 
-                await check_vacancy(
-                    interaction.client, interaction.guild_id, campaign_id
-                )
+                await check_vacancy(interaction.client, interaction.guild_id, campaign_id)
         elif action == "spectate":
             await interaction.response.send_message(
                 f"\U0001f440 Watching **{campaign['title']}**. You'll see updates.", ephemeral=True
@@ -473,18 +457,13 @@ class CampaignsCog(commands.Cog):
             )
             if sessions:
                 sess = sessions[0]
-                confs = await queries.get_session_confirmations(
-                    self.bot.db, sess["id"]
-                )
+                confs = await queries.get_session_confirmations(self.bot.db, sess["id"])
                 confirmed = sum(1 for c in confs if c["status"] == "confirmed")
                 pending = sum(1 for c in confs if c["status"] == "pending")
                 declined = sum(1 for c in confs if c["status"] == "declined")
                 embed.add_field(
                     name=f"Next Session — {sess['date']}",
-                    value=(
-                        f"{confirmed} confirmed, {pending} pending, "
-                        f"{declined} declined"
-                    ),
+                    value=(f"{confirmed} confirmed, {pending} pending, {declined} declined"),
                     inline=False,
                 )
 
@@ -509,13 +488,9 @@ class CampaignsCog(commands.Cog):
         lead_time: int | None = None,
         rsvp_cutoff: int | None = None,
     ) -> None:
-        campaign = await queries.get_campaign(
-            self.bot.db, campaign_id, interaction.guild_id
-        )
+        campaign = await queries.get_campaign(self.bot.db, campaign_id, interaction.guild_id)
         if not campaign:
-            await interaction.response.send_message(
-                "Campaign not found.", ephemeral=True
-            )
+            await interaction.response.send_message("Campaign not found.", ephemeral=True)
             return
         if campaign["creator_id"] != interaction.user.id:
             await interaction.response.send_message(
@@ -524,9 +499,7 @@ class CampaignsCog(commands.Cog):
             )
             return
         if lead_time is not None and not 1 <= lead_time <= 14:
-            await interaction.response.send_message(
-                "Lead time must be 1-14 days.", ephemeral=True
-            )
+            await interaction.response.send_message("Lead time must be 1-14 days.", ephemeral=True)
             return
         if rsvp_cutoff is not None and not 1 <= rsvp_cutoff <= 72:
             await interaction.response.send_message(
@@ -552,9 +525,7 @@ class CampaignsCog(commands.Cog):
             lead_time_days=lead_time,
             rsvp_cutoff_hours=rsvp_cutoff,
         )
-        updated = await queries.get_campaign(
-            self.bot.db, campaign_id, interaction.guild_id
-        )
+        updated = await queries.get_campaign(self.bot.db, campaign_id, interaction.guild_id)
         status = "ON" if updated["auto_confirm"] else "OFF"
         await interaction.response.send_message(
             f"**{updated['title']}** autopilot: {status}\n"
