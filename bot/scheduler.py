@@ -74,7 +74,7 @@ def setup_scheduler(bot: GameFinder) -> AsyncIOScheduler:
     scheduler.add_job(
         _session_confirm_check,
         "cron",
-        minute=0,
+        minute=30,
         args=[bot],
         id="session_confirm_check",
         replace_existing=True,
@@ -422,6 +422,23 @@ async def _session_confirm_send(bot: GameFinder) -> None:
             )
 
 
+async def _advance_campaign_counter(
+    db: object, campaign_id: int, guild_id: int
+) -> None:
+    """Increment sessions_completed so autopilot advances to the next session."""
+    row = await db.fetch_one(
+        "SELECT sessions_completed FROM campaigns"
+        " WHERE id = ? AND guild_id = ?",
+        (campaign_id, guild_id),
+    )
+    if row:
+        await db.execute(
+            "UPDATE campaigns SET sessions_completed = ?"
+            " WHERE id = ? AND guild_id = ?",
+            (row["sessions_completed"] + 1, campaign_id, guild_id),
+        )
+
+
 async def _session_confirm_check(bot: GameFinder) -> None:
     """Check cutoff-reached sessions for quorum. Hourly job."""
     import discord
@@ -539,6 +556,9 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                                 f"{confirmed}/{sess['player_max']} "
                                 f"attending.{event_note}"
                             )
+                    await _advance_campaign_counter(
+                        bot.db, sess["campaign_id"], guild.id
+                    )
                     log.info(
                         "Session %d confirmed: %d/%d",
                         sess["session_id"],
@@ -620,6 +640,9 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                         "UPDATE sessions SET status = 'cancelled'"
                         " WHERE id = ?",
                         (sess["session_id"],),
+                    )
+                    await _advance_campaign_counter(
+                        bot.db, sess["campaign_id"], guild.id
                     )
                     log.info(
                         "Session %d quorum not met: %d/%d, %d alternatives",

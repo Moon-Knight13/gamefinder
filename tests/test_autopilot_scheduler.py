@@ -113,7 +113,7 @@ async def test_quorum_met_updates_session(db):
 
 
 @pytest.mark.asyncio
-async def test_quorum_not_met_keeps_scheduled(db):
+async def test_quorum_not_met_cancels_and_notifies(db):
     cid = await _setup(db, lead_time_days=7)
     yesterday = datetime.date.today() - datetime.timedelta(days=1)
     await db.execute(
@@ -134,3 +134,77 @@ async def test_quorum_not_met_keeps_scheduled(db):
     await _session_confirm_check(bot)
     dm_member = members[DM_ID]
     assert dm_member.send.called
+    row = await db.fetch_one("SELECT status FROM sessions WHERE id=?", (sid,))
+    assert row["status"] == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_quorum_met_advances_campaign_counter(db):
+    cid = await _setup(db, lead_time_days=7)
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
+    await db.execute(
+        "UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,)
+    )
+    sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
+    for uid in (P1, P2, P3):
+        await queries.create_confirmation(db, sid, uid)
+        await queries.update_confirmation(db, sid, uid, "confirmed")
+
+    members = {uid: _make_member(uid) for uid in (DM_ID, P1, P2, P3)}
+    guild = _make_guild(GUILD_ID, members)
+    bot = _make_bot(db, [guild])
+
+    camp = await db.fetch_one("SELECT sessions_completed FROM campaigns WHERE id=?", (cid,))
+    assert camp["sessions_completed"] == 0
+
+    await _session_confirm_check(bot)
+
+    camp = await db.fetch_one("SELECT sessions_completed FROM campaigns WHERE id=?", (cid,))
+    assert camp["sessions_completed"] == 1
+
+
+@pytest.mark.asyncio
+async def test_quorum_not_met_advances_campaign_counter(db):
+    cid = await _setup(db, lead_time_days=7)
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
+    await db.execute(
+        "UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,)
+    )
+    sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
+    await queries.create_confirmation(db, sid, P1)
+    await queries.update_confirmation(db, sid, P1, "declined")
+
+    members = {uid: _make_member(uid) for uid in (DM_ID, P1, P2, P3)}
+    guild = _make_guild(GUILD_ID, members)
+    bot = _make_bot(db, [guild])
+
+    camp = await db.fetch_one("SELECT sessions_completed FROM campaigns WHERE id=?", (cid,))
+    assert camp["sessions_completed"] == 0
+
+    await _session_confirm_check(bot)
+
+    camp = await db.fetch_one("SELECT sessions_completed FROM campaigns WHERE id=?", (cid,))
+    assert camp["sessions_completed"] == 1
+
+
+@pytest.mark.asyncio
+async def test_evaluated_session_not_rechecked(db):
+    """Once evaluated, a session should not be returned by get_sessions_at_cutoff."""
+    cid = await _setup(db, lead_time_days=7)
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
+    await db.execute(
+        "UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,)
+    )
+    sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
+    await queries.create_confirmation(db, sid, P1)
+    await queries.update_confirmation(db, sid, P1, "declined")
+
+    members = {uid: _make_member(uid) for uid in (DM_ID, P1, P2, P3)}
+    guild = _make_guild(GUILD_ID, members)
+    bot = _make_bot(db, [guild])
+
+    await _session_confirm_check(bot)
+    members[DM_ID].send.reset_mock()
+
+    await _session_confirm_check(bot)
+    assert not members[DM_ID].send.called
