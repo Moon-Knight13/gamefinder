@@ -352,6 +352,12 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                     bot.db, campaign["id"], next_num, next_date.isoformat()
                 )
 
+                active_poll = await queries.get_active_poll_for_session(
+                    bot.db, sid, guild.id
+                )
+                if active_poll:
+                    continue
+
                 existing = await queries.get_session_confirmations(bot.db, sid)
                 notified_ids = {c["user_id"] for c in existing}
 
