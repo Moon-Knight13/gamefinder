@@ -254,6 +254,80 @@ class Database:
             )
             await self._conn.commit()
 
+        # v11: reschedule poll tables + session status widening
+        tables_v11 = await self._conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+        all_tables_v11 = {r[0] for r in await tables_v11.fetchall()}
+        if "reschedule_polls" not in all_tables_v11:
+            await self._conn.executescript("""
+                CREATE TABLE IF NOT EXISTS reschedule_polls (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id INTEGER NOT NULL,
+                    guild_id INTEGER NOT NULL,
+                    initiated_by INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'collecting'
+                        CHECK (status IN ('collecting', 'resolved', 'expired', 'cancelled')),
+                    deadline TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                        DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+                    FOREIGN KEY (session_id) REFERENCES sessions(id),
+                    FOREIGN KEY (guild_id) REFERENCES guilds(guild_id)
+                );
+                CREATE TABLE IF NOT EXISTS reschedule_poll_dates (
+                    poll_id INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    block TEXT NOT NULL,
+                    PRIMARY KEY (poll_id, date),
+                    FOREIGN KEY (poll_id) REFERENCES reschedule_polls(id)
+                );
+                CREATE TABLE IF NOT EXISTS reschedule_poll_responses (
+                    poll_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    available INTEGER NOT NULL DEFAULT 0,
+                    responded_at TEXT,
+                    PRIMARY KEY (poll_id, user_id, date),
+                    FOREIGN KEY (poll_id) REFERENCES reschedule_polls(id),
+                    FOREIGN KEY (user_id) REFERENCES users(user_id)
+                );
+            """)
+            await self._conn.commit()
+
+        camp_cols_v11 = await self._conn.execute("PRAGMA table_info(campaigns)")
+        camp_col_names_v11 = {r[1] for r in await camp_cols_v11.fetchall()}
+        if "reschedule_deadline_hours" not in camp_col_names_v11:
+            await self._conn.execute(
+                "ALTER TABLE campaigns"
+                " ADD COLUMN reschedule_deadline_hours INTEGER NOT NULL DEFAULT 24"
+            )
+            await self._conn.commit()
+
+        # Widen sessions.status CHECK to include 'rescheduling' for existing DBs
+        sess_check = await self._conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='sessions'"
+        )
+        sess_sql = (await sess_check.fetchone())[0] or ""
+        if "rescheduling" not in sess_sql:
+            await self._conn.executescript("""
+                CREATE TABLE IF NOT EXISTS _sessions_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    campaign_id INTEGER NOT NULL,
+                    session_number INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'scheduled'
+                        CHECK (status IN ('scheduled', 'rescheduling', 'cancelled', 'completed')),
+                    discord_event_id INTEGER,
+                    evaluated INTEGER NOT NULL DEFAULT 0,
+                    UNIQUE (campaign_id, session_number),
+                    FOREIGN KEY (campaign_id) REFERENCES campaigns(id)
+                );
+                INSERT INTO _sessions_new SELECT * FROM sessions;
+                DROP TABLE sessions;
+                ALTER TABLE _sessions_new RENAME TO sessions;
+            """)
+            await self._conn.commit()
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS guilds (
@@ -374,7 +448,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     session_number INTEGER NOT NULL,
     date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'cancelled', 'completed')),
+        CHECK (status IN ('scheduled', 'rescheduling', 'cancelled', 'completed')),
     discord_event_id INTEGER,
     evaluated INTEGER NOT NULL DEFAULT 0,
     UNIQUE (campaign_id, session_number),
