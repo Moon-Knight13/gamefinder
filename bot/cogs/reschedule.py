@@ -281,6 +281,10 @@ class _ConfirmDateButton(discord.ui.Button):
             )
             return
         await queries.resolve_poll(db, self.poll_id, self.guild_id, self.date)
+        await interaction.response.send_message(
+            f"✅ Session rescheduled to **{self.date}**. Notifying roster...",
+            ephemeral=True,
+        )
 
         poll = await queries.get_reschedule_poll(db, self.poll_id, self.guild_id)
         if poll:
@@ -303,9 +307,6 @@ class _ConfirmDateButton(discord.ui.Button):
                                 await member.send(
                                     f"📅 **{sess['title']}** rescheduled to **{self.date}**."
                                 )
-        await interaction.response.send_message(
-            f"✅ Session rescheduled to **{self.date}**. Roster notified.", ephemeral=True
-        )
 
 
 class _ExtendDeadlineButton(discord.ui.Button):
@@ -358,6 +359,9 @@ class _CancelFromResultButton(discord.ui.Button):
             "UPDATE sessions SET status = 'cancelled', evaluated = 1 WHERE id = ?",
             (poll["session_id"],),
         )
+        await interaction.response.send_message(
+            "Session cancelled. Notifying roster...", ephemeral=True
+        )
 
         from bot.scheduler import _advance_campaign_counter
 
@@ -382,7 +386,3 @@ class _CancelFromResultButton(discord.ui.Button):
                     if member:
                         with contextlib.suppress(Exception):
                             await member.send(f"❌ **{title}** session cancelled.")
-
-        await interaction.response.send_message(
-            "Session cancelled. Roster notified.", ephemeral=True
-        )

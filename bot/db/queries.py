@@ -1366,7 +1366,7 @@ async def resolve_poll(
     db: Database, poll_id: int, guild_id: int, chosen_date: str
 ) -> None:
     poll = await get_reschedule_poll(db, poll_id, guild_id)
-    if not poll:
+    if not poll or poll["status"] not in ("collecting", "expired"):
         return
     await db.execute(
         "UPDATE reschedule_polls SET status = 'resolved' WHERE id = ? AND guild_id = ?",
@@ -1404,7 +1404,8 @@ async def extend_poll_deadline(
     new_deadline = old_deadline + dt.timedelta(hours=hours)
     new_str = new_deadline.isoformat()
     await db.execute(
-        "UPDATE reschedule_polls SET deadline = ? WHERE id = ? AND guild_id = ?",
+        "UPDATE reschedule_polls SET deadline = ?, status = 'collecting'"
+        " WHERE id = ? AND guild_id = ?",
         (new_str, poll_id, guild_id),
     )
     return new_str

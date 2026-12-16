@@ -196,6 +196,44 @@ async def test_response_on_resolved_poll_is_noop(db):
 
 
 @pytest.mark.asyncio
+async def test_resolve_cancelled_poll_is_noop(db):
+    """Bug fix: resolve_poll guards against re-resolving cancelled polls."""
+    cid, sid = await _setup(db)
+    deadline = (datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=24)).isoformat()
+    poll_id = await queries.create_reschedule_poll(
+        db, sid, GUILD_ID, DM_ID, deadline, [{"date": "2026-12-22", "block": "evening"}]
+    )
+    await db.execute("UPDATE sessions SET status = 'rescheduling' WHERE id = ?", (sid,))
+    await queries.cancel_poll(db, poll_id, GUILD_ID)
+
+    await queries.resolve_poll(db, poll_id, GUILD_ID, "2026-12-22")
+
+    poll = await queries.get_reschedule_poll(db, poll_id, GUILD_ID)
+    assert poll["status"] == "cancelled"
+    sess = await db.fetch_one("SELECT status FROM sessions WHERE id = ?", (sid,))
+    assert sess["status"] == "scheduled"
+
+
+@pytest.mark.asyncio
+async def test_extend_expired_poll_reactivates(db):
+    """Bug fix: extending expired poll resets status to collecting."""
+    cid, sid = await _setup(db)
+    past = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1)).isoformat()
+    poll_id = await queries.create_reschedule_poll(
+        db, sid, GUILD_ID, DM_ID, past, [{"date": "2026-12-22", "block": "evening"}]
+    )
+    await db.execute(
+        "UPDATE reschedule_polls SET status = 'expired' WHERE id = ?", (poll_id,)
+    )
+
+    new_deadline = await queries.extend_poll_deadline(db, poll_id, GUILD_ID, 24)
+    assert new_deadline > past
+
+    poll = await queries.get_reschedule_poll(db, poll_id, GUILD_ID)
+    assert poll["status"] == "collecting"
+
+
+@pytest.mark.asyncio
 async def test_poll_dates_stored(db):
     cid, sid = await _setup(db)
     deadline = (datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=24)).isoformat()

@@ -44,13 +44,10 @@ class GameFinder(commands.Bot):
         from bot.cogs.autopilot import SessionConfirmView
         from bot.cogs.campaigns import RosterView
         from bot.cogs.games import RSVPView
-        from bot.cogs.reschedule import ReschedulePollView, RescheduleResultView
 
         self.add_view(RSVPView(self.db))
         self.add_view(RosterView(self.db))
         self.add_view(SessionConfirmView(self.db))
-        self.add_view(ReschedulePollView())
-        self.add_view(RescheduleResultView())
 
         log.info("Command tree loaded, will sync per-guild on ready")
 
