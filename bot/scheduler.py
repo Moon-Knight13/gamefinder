@@ -79,6 +79,14 @@ def setup_scheduler(bot: GameFinder) -> AsyncIOScheduler:
         id="session_confirm_check",
         replace_existing=True,
     )
+    scheduler.add_job(
+        _reschedule_poll_check,
+        "cron",
+        minute=45,
+        args=[bot],
+        id="reschedule_poll_check",
+        replace_existing=True,
+    )
 
     return scheduler
 
@@ -623,3 +631,34 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                     )
         except Exception:
             log.exception("Session confirm check failed for guild %d", guild.id)
+
+
+async def _reschedule_poll_check(bot: GameFinder) -> None:
+    """Check for expired reschedule polls. Hourly at :45."""
+    from bot.cogs.reschedule import _send_results_to_dm
+    from bot.db import queries
+
+    for guild in bot.guilds:
+        try:
+            if not await queries.is_feature_enabled(
+                bot.db, guild.id, "session_autopilot"
+            ):
+                continue
+
+            expired = await queries.get_expired_polls(bot.db, guild.id)
+            for poll in expired:
+                await bot.db.execute(
+                    "UPDATE reschedule_polls SET status = 'expired'"
+                    " WHERE id = ? AND guild_id = ?",
+                    (poll["id"], guild.id),
+                )
+                await _send_results_to_dm(bot.db, poll["id"], guild.id, bot)
+                log.info(
+                    "Reschedule poll %d expired for guild %d",
+                    poll["id"],
+                    guild.id,
+                )
+        except Exception:
+            log.exception(
+                "Reschedule poll check failed for guild %d", guild.id
+            )
