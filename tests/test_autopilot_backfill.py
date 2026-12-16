@@ -51,8 +51,14 @@ async def _setup(db, player_min=3):
         await queries.ensure_user(db, uid)
     await queries.set_feature(db, GUILD, "session_autopilot", True)
     cid = await queries.create_campaign(
-        db, GUILD, DM, "Friday D&D", "",
-        day_of_week=4, block="evening", session_count=8,
+        db,
+        GUILD,
+        DM,
+        "Friday D&D",
+        "",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
         player_min=player_min,
     )
     await db.execute("UPDATE campaigns SET auto_confirm=1 WHERE id=?", (cid,))
@@ -101,9 +107,7 @@ async def test_post_backfill_posts_to_channel(db):
     next_fri = datetime.date.today()
     while next_fri.weekday() != 4:
         next_fri += datetime.timedelta(days=1)
-    await queries.upsert_availability(
-        db, GUILD, 9001, next_fri.isoformat(), "evening"
-    )
+    await queries.upsert_availability(db, GUILD, 9001, next_fri.isoformat(), "evening")
     channel = _make_channel()
     members = {DM: _make_member(DM), 9001: _make_member(9001)}
     guild = _make_guild(members, channel)

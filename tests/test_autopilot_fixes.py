@@ -65,9 +65,7 @@ def _make_guild(members=None):
         id=GUILD,
         name="TestGuild",
         get_member=lambda uid: member_map.get(uid),
-        create_scheduled_event=AsyncMock(
-            return_value=SimpleNamespace(id=99999)
-        ),
+        create_scheduled_event=AsyncMock(return_value=SimpleNamespace(id=99999)),
     )
     return guild
 
@@ -82,13 +80,19 @@ async def _setup_campaign(db, player_min=3, player_max=6):
         await queries.ensure_user(db, uid)
     await queries.set_feature(db, GUILD, "session_autopilot", True)
     cid = await queries.create_campaign(
-        db, GUILD, DM, "Friday D&D", "",
-        day_of_week=4, block="evening", session_count=8,
-        player_min=player_min, player_max=player_max,
+        db,
+        GUILD,
+        DM,
+        "Friday D&D",
+        "",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
+        player_min=player_min,
+        player_max=player_max,
     )
     await db.execute(
-        "UPDATE campaigns SET auto_confirm=1, lead_time_days=7,"
-        " rsvp_cutoff_hours=0 WHERE id=?",
+        "UPDATE campaigns SET auto_confirm=1, lead_time_days=7, rsvp_cutoff_hours=0 WHERE id=?",
         (cid,),
     )
     for uid in (P1, P2, P3):
@@ -147,7 +151,11 @@ async def test_cancel_button_dms_roster(db):
 async def test_lead_time_less_than_cutoff_rejected(db):
     cid = await _setup_campaign(db)
     err = await queries.update_campaign_autopilot(
-        db, cid, GUILD, lead_time_days=1, rsvp_cutoff_hours=48,
+        db,
+        cid,
+        GUILD,
+        lead_time_days=1,
+        rsvp_cutoff_hours=48,
     )
     assert err is not None
     assert "Lead time" in err
@@ -157,7 +165,11 @@ async def test_lead_time_less_than_cutoff_rejected(db):
 async def test_lead_time_greater_than_cutoff_accepted(db):
     cid = await _setup_campaign(db)
     err = await queries.update_campaign_autopilot(
-        db, cid, GUILD, lead_time_days=7, rsvp_cutoff_hours=24,
+        db,
+        cid,
+        GUILD,
+        lead_time_days=7,
+        rsvp_cutoff_hours=24,
     )
     assert err is None
 

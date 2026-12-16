@@ -12,8 +12,14 @@ async def _setup(db):
     await queries.ensure_guild(db, GUILD)
     await queries.ensure_user(db, DM)
     cid = await queries.create_campaign(
-        db, GUILD, DM, "Friday D&D", "",
-        day_of_week=4, block="evening", session_count=8,
+        db,
+        GUILD,
+        DM,
+        "Friday D&D",
+        "",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
     )
     return cid
 
@@ -35,7 +41,11 @@ async def test_create_campaign_with_autopilot_columns(db):
 async def test_update_campaign_autopilot_settings(db):
     cid = await _setup(db)
     await queries.update_campaign_autopilot(
-        db, cid, GUILD, auto_confirm=1, lead_time_days=3,
+        db,
+        cid,
+        GUILD,
+        auto_confirm=1,
+        lead_time_days=3,
     )
     campaign = await queries.get_campaign(db, cid, GUILD)
     assert campaign["auto_confirm"] == 1

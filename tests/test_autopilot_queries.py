@@ -17,8 +17,14 @@ async def _setup_campaign(db, auto_confirm=1, lead_time_days=7, rsvp_cutoff_hour
     await queries.ensure_guild(db, GUILD)
     await queries.ensure_user(db, USER_DM)
     cid = await queries.create_campaign(
-        db, GUILD, USER_DM, "Friday D&D", "", day_of_week=4,
-        block="evening", session_count=8,
+        db,
+        GUILD,
+        USER_DM,
+        "Friday D&D",
+        "",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
     )
     await db.execute(
         "UPDATE campaigns SET auto_confirm=?, lead_time_days=?, rsvp_cutoff_hours=? WHERE id=?",

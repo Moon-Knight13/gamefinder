@@ -168,9 +168,7 @@ async def test_day_ping_not_sent_twice(guild_db):
 
     today = datetime.date.today().isoformat()
     await queries.ensure_user(guild_db, 1)
-    game_id = await queries.create_game(
-        guild_db, GUILD_ID, 1, "Dupe Test", "", today, "evening", 5
-    )
+    game_id = await queries.create_game(guild_db, GUILD_ID, 1, "Dupe Test", "", today, "evening", 5)
     await queries.upsert_rsvp(guild_db, GUILD_ID, game_id, 1, "going")
 
     channel = SimpleNamespace(send=AsyncMock())
@@ -204,9 +202,7 @@ async def test_reminder_not_sent_twice(guild_db):
     )
 
     creator_mock = SimpleNamespace(send=AsyncMock())
-    guild = _make_guild(
-        GUILD_ID, members={creator_id: creator_mock}
-    )
+    guild = _make_guild(GUILD_ID, members={creator_id: creator_mock})
     bot = _make_bot(guild_db, [guild])
 
     await _game_reminders(bot)

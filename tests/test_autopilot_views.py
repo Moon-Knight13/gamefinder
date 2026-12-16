@@ -29,9 +29,7 @@ def _make_embed_message(footer_text: str):
     return msg
 
 
-def _make_interaction(
-    user_id: int, message=None, guild_id: int = GUILD
-):
+def _make_interaction(user_id: int, message=None, guild_id: int = GUILD):
     interaction = MagicMock()
     interaction.user = MagicMock()
     interaction.user.id = user_id
@@ -53,8 +51,14 @@ async def _setup_data(db):
     await queries.ensure_user(db, USER_DM)
     await queries.ensure_user(db, USER_P1)
     cid = await queries.create_campaign(
-        db, GUILD, USER_DM, "Friday D&D", "",
-        day_of_week=4, block="evening", session_count=8,
+        db,
+        GUILD,
+        USER_DM,
+        "Friday D&D",
+        "",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
     )
     await queries.add_to_roster(db, GUILD, cid, USER_P1)
     sid = await queries.create_session_row(db, cid, 1, "2026-12-20")

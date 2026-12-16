@@ -313,9 +313,7 @@ async def _session_confirm_send(bot: GameFinder) -> None:
 
     for guild in bot.guilds:
         try:
-            if not await queries.is_feature_enabled(
-                bot.db, guild.id, "session_autopilot"
-            ):
+            if not await queries.is_feature_enabled(bot.db, guild.id, "session_autopilot"):
                 continue
 
             campaigns = await bot.db.fetch_all(
@@ -343,9 +341,8 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                     continue
                 next_date = future_dates[0]
 
-                lead_target = (
-                    datetime.date.today()
-                    + datetime.timedelta(days=campaign["lead_time_days"])
+                lead_target = datetime.date.today() + datetime.timedelta(
+                    days=campaign["lead_time_days"]
                 )
 
                 if next_date > lead_target:
@@ -358,13 +355,11 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                 existing = await queries.get_session_confirmations(bot.db, sid)
                 notified_ids = {c["user_id"] for c in existing}
 
-                roster = await queries.get_roster(
-                    bot.db, guild.id, campaign["id"]
-                )
+                roster = await queries.get_roster(bot.db, guild.id, campaign["id"])
                 active = [
-                    r for r in roster
-                    if r["status"] == "active"
-                    and r["user_id"] not in notified_ids
+                    r
+                    for r in roster
+                    if r["status"] == "active" and r["user_id"] not in notified_ids
                 ]
                 if not active:
                     continue
@@ -385,9 +380,7 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                     member = guild.get_member(member_row["user_id"])
                     if not member:
                         try:
-                            member = await guild.fetch_member(
-                                member_row["user_id"]
-                            )
+                            member = await guild.fetch_member(member_row["user_id"])
                         except Exception:
                             log.debug(
                                 "Cannot resolve member %d",
@@ -407,9 +400,7 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                         embed.set_footer(text=f"Session #{sid}")
                         view = SessionConfirmView(bot.db)
                         await member.send(embed=embed, view=view)
-                        await queries.create_confirmation(
-                            bot.db, sid, member_row["user_id"]
-                        )
+                        await queries.create_confirmation(bot.db, sid, member_row["user_id"])
                     except discord.HTTPException:
                         log.debug(
                             "Could not DM user %d for session %d",
@@ -417,9 +408,7 @@ async def _session_confirm_send(bot: GameFinder) -> None:
                             sid,
                         )
         except Exception:
-            log.exception(
-                "Session confirm send failed for guild %d", guild.id
-            )
+            log.exception("Session confirm send failed for guild %d", guild.id)
 
 
 async def _session_confirm_check(bot: GameFinder) -> None:
@@ -431,9 +420,7 @@ async def _session_confirm_check(bot: GameFinder) -> None:
 
     for guild in bot.guilds:
         try:
-            if not await queries.is_feature_enabled(
-                bot.db, guild.id, "session_autopilot"
-            ):
+            if not await queries.is_feature_enabled(bot.db, guild.id, "session_autopilot"):
                 continue
 
             sessions = await queries.get_sessions_at_cutoff(bot.db, guild.id)
@@ -452,20 +439,14 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                 block_start_utc, _ = block_to_utc_range(
                     session_date, sess["block"], config["timezone"], bc
                 )
-                cutoff_dt = block_start_utc - datetime.timedelta(
-                    hours=sess["rsvp_cutoff_hours"]
-                )
+                cutoff_dt = block_start_utc - datetime.timedelta(hours=sess["rsvp_cutoff_hours"])
 
                 now = datetime.datetime.now(datetime.UTC)
                 if now < cutoff_dt:
                     continue
 
-                confs = await queries.get_session_confirmations(
-                    bot.db, sess["session_id"]
-                )
-                confirmed = sum(
-                    1 for c in confs if c["status"] == "confirmed"
-                )
+                confs = await queries.get_session_confirmations(bot.db, sess["session_id"])
+                confirmed = sum(1 for c in confs if c["status"] == "confirmed")
 
                 await bot.db.execute(
                     "UPDATE sessions SET evaluated = 1 WHERE id = ?",
@@ -474,8 +455,7 @@ async def _session_confirm_check(bot: GameFinder) -> None:
 
                 if confirmed >= sess["player_min"]:
                     await bot.db.execute(
-                        "UPDATE sessions SET status = 'completed'"
-                        " WHERE id = ?",
+                        "UPDATE sessions SET status = 'completed' WHERE id = ?",
                         (sess["session_id"],),
                     )
                     start_dt, end_dt = block_to_utc_range(
@@ -489,19 +469,12 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                     if start_dt > now_utc:
                         try:
                             await guild.create_scheduled_event(
-                                name=(
-                                    f"{sess['title']}"
-                                    f" #{sess['session_number']}"
-                                ),
-                                description=(
-                                    "Session confirmed via autopilot"
-                                ),
+                                name=(f"{sess['title']} #{sess['session_number']}"),
+                                description=("Session confirmed via autopilot"),
                                 start_time=start_dt,
                                 end_time=end_dt,
                                 entity_type=discord.EntityType.external,
-                                privacy_level=(
-                                    discord.PrivacyLevel.guild_only
-                                ),
+                                privacy_level=(discord.PrivacyLevel.guild_only),
                                 location="Discord",
                             )
                             event_created = True
@@ -519,15 +492,11 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                     creator = guild.get_member(sess["creator_id"])
                     if not creator:
                         try:
-                            creator = await guild.fetch_member(
-                                sess["creator_id"]
-                            )
+                            creator = await guild.fetch_member(sess["creator_id"])
                         except Exception:
                             creator = None
                     event_note = (
-                        " Event created!"
-                        if event_created
-                        else " (no event — start time passed)"
+                        " Event created!" if event_created else " (no event — start time passed)"
                     )
                     if creator:
                         import contextlib
@@ -565,26 +534,24 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                     alternatives = []
                     for date_str, users in sorted(avail.items()):
                         if len(users) >= sess["player_min"]:
-                            alternatives.append({
-                                "date": date_str,
-                                "block": sess["block"],
-                                "count": len(users),
-                            })
+                            alternatives.append(
+                                {
+                                    "date": date_str,
+                                    "block": sess["block"],
+                                    "count": len(users),
+                                }
+                            )
 
                     creator = guild.get_member(sess["creator_id"])
                     if not creator:
                         try:
-                            creator = await guild.fetch_member(
-                                sess["creator_id"]
-                            )
+                            creator = await guild.fetch_member(sess["creator_id"])
                         except Exception:
                             creator = None
                     if creator:
                         try:
                             embed = discord.Embed(
-                                title=(
-                                    f"Quorum not met — {sess['title']}"
-                                ),
+                                title=(f"Quorum not met — {sess['title']}"),
                                 description=(
                                     f"Only **{confirmed}/{sess['player_min']}** "
                                     f"confirmed for {sess['date']}."
@@ -602,9 +569,7 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                                     value="\n".join(alt_lines),
                                     inline=False,
                                 )
-                            embed.set_footer(
-                                text=f"Session #{sess['session_id']}"
-                            )
+                            embed.set_footer(text=f"Session #{sess['session_id']}")
                             view = RescheduleView(
                                 bot.db,
                                 sess["session_id"],
@@ -617,8 +582,7 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                                 sess["creator_id"],
                             )
                     await bot.db.execute(
-                        "UPDATE sessions SET status = 'cancelled'"
-                        " WHERE id = ?",
+                        "UPDATE sessions SET status = 'cancelled' WHERE id = ?",
                         (sess["session_id"],),
                     )
                     log.info(
@@ -629,6 +593,4 @@ async def _session_confirm_check(bot: GameFinder) -> None:
                         len(alternatives),
                     )
         except Exception:
-            log.exception(
-                "Session confirm check failed for guild %d", guild.id
-            )
+            log.exception("Session confirm check failed for guild %d", guild.id)

@@ -591,10 +591,7 @@ async def get_all_features(db: Database, guild_id: int) -> dict[str, bool]:
         (guild_id,),
     )
     stored = {r["feature"]: bool(r["enabled"]) for r in rows}
-    return {
-        f: stored.get(f, f not in FEATURES_OFF_BY_DEFAULT)
-        for f in sorted(VALID_FEATURES)
-    }
+    return {f: stored.get(f, f not in FEATURES_OFF_BY_DEFAULT) for f in sorted(VALID_FEATURES)}
 
 
 # --- DM preferences ---
@@ -1031,7 +1028,10 @@ async def update_subscription_status(
 
 
 async def create_session_row(
-    db: Database, campaign_id: int, session_number: int, date: str,
+    db: Database,
+    campaign_id: int,
+    session_number: int,
+    date: str,
     guild_id: int = 0,
 ) -> int:
     if guild_id:
@@ -1042,21 +1042,17 @@ async def create_session_row(
         if not campaign:
             return 0
     await db.execute(
-        "INSERT OR IGNORE INTO sessions (campaign_id, session_number, date)"
-        " VALUES (?, ?, ?)",
+        "INSERT OR IGNORE INTO sessions (campaign_id, session_number, date) VALUES (?, ?, ?)",
         (campaign_id, session_number, date),
     )
     row = await db.fetch_one(
-        "SELECT id FROM sessions"
-        " WHERE campaign_id = ? AND session_number = ?",
+        "SELECT id FROM sessions WHERE campaign_id = ? AND session_number = ?",
         (campaign_id, session_number),
     )
     return row["id"]
 
 
-async def get_pending_sessions(
-    db: Database, guild_id: int, target_date: str
-) -> list[dict]:
+async def get_pending_sessions(db: Database, guild_id: int, target_date: str) -> list[dict]:
     rows = await db.fetch_all(
         "SELECT s.id AS session_id, s.campaign_id, s.session_number,"
         " s.date, c.creator_id, c.title, c.block, c.player_min,"
@@ -1075,9 +1071,7 @@ async def get_pending_sessions(
     return [dict(r) for r in rows]
 
 
-async def create_confirmation(
-    db: Database, session_id: int, user_id: int
-) -> None:
+async def create_confirmation(db: Database, session_id: int, user_id: int) -> None:
     import datetime
 
     now = datetime.datetime.now(datetime.UTC).isoformat()
@@ -1089,9 +1083,7 @@ async def create_confirmation(
     )
 
 
-async def update_confirmation(
-    db: Database, session_id: int, user_id: int, status: str
-) -> None:
+async def update_confirmation(db: Database, session_id: int, user_id: int, status: str) -> None:
     import datetime
 
     now = datetime.datetime.now(datetime.UTC).isoformat()
@@ -1104,7 +1096,9 @@ async def update_confirmation(
 
 
 async def get_session_confirmations(
-    db: Database, session_id: int, guild_id: int = 0,
+    db: Database,
+    session_id: int,
+    guild_id: int = 0,
 ) -> list[dict]:
     if guild_id:
         rows = await db.fetch_all(
@@ -1122,9 +1116,7 @@ async def get_session_confirmations(
     return [dict(r) for r in rows]
 
 
-async def get_sessions_at_cutoff(
-    db: Database, guild_id: int
-) -> list[dict]:
+async def get_sessions_at_cutoff(db: Database, guild_id: int) -> list[dict]:
     rows = await db.fetch_all(
         "SELECT s.id AS session_id, s.campaign_id, s.session_number,"
         " s.date, c.creator_id, c.title, c.block, c.player_min,"
@@ -1237,9 +1229,7 @@ async def create_backfill_request(
     return cursor.lastrowid
 
 
-async def update_backfill_request(
-    db: Database, request_id: int, status: str
-) -> None:
+async def update_backfill_request(db: Database, request_id: int, status: str) -> None:
     import datetime
 
     now = datetime.datetime.now(datetime.UTC).isoformat()
@@ -1262,8 +1252,7 @@ async def get_pending_backfill_requests(
         )
     else:
         rows = await db.fetch_all(
-            "SELECT * FROM backfill_requests"
-            " WHERE campaign_id = ? AND status = 'pending'",
+            "SELECT * FROM backfill_requests WHERE campaign_id = ? AND status = 'pending'",
             (campaign_id,),
         )
     return [dict(r) for r in rows]

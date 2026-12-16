@@ -17,8 +17,14 @@ async def _setup(db):
     await queries.ensure_guild(db, GUILD)
     await queries.ensure_user(db, DM)
     return await queries.create_campaign(
-        db, GUILD, DM, "Friday D&D", "",
-        day_of_week=4, block="evening", session_count=8,
+        db,
+        GUILD,
+        DM,
+        "Friday D&D",
+        "",
+        day_of_week=4,
+        block="evening",
+        session_count=8,
     )
 
 
