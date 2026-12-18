@@ -218,6 +218,65 @@ class SessionConfirmView(discord.ui.View):
         await queries.update_confirmation(self.db, session_id, interaction.user.id, "declined")
         await interaction.response.send_message("Marked as can't make it.", ephemeral=True)
 
+    @discord.ui.button(
+        label="Reschedule",
+        style=discord.ButtonStyle.secondary,
+        custom_id="autopilot:reschedule",
+        emoji="📅",
+    )
+    async def reschedule(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not self.db:
+            self.db = interaction.client.db
+        session_id = self._extract_session_id(interaction.message)
+        if not session_id:
+            await interaction.response.send_message("Session not found.", ephemeral=True)
+            return
+
+        sess = await self.db.fetch_one(
+            "SELECT s.*, c.creator_id, c.guild_id, c.block"
+            " FROM sessions s JOIN campaigns c ON s.campaign_id = c.id"
+            " WHERE s.id = ?",
+            (session_id,),
+        )
+        if not sess:
+            await interaction.response.send_message("Session not found.", ephemeral=True)
+            return
+        if sess["creator_id"] != interaction.user.id:
+            await interaction.response.send_message(
+                "Only the campaign creator can reschedule.", ephemeral=True
+            )
+            return
+
+        active_poll = await queries.get_active_poll_for_session(
+            self.db, session_id, sess["guild_id"]
+        )
+        if active_poll:
+            await interaction.response.send_message(
+                "A reschedule poll is already active for this session.", ephemeral=True
+            )
+            return
+
+        import datetime
+
+        session_date = datetime.date.fromisoformat(sess["date"])
+        nearby = []
+        for offset in range(-3, 8):
+            if offset == 0:
+                continue
+            d = session_date + datetime.timedelta(days=offset)
+            if d < datetime.date.today():
+                continue
+            nearby.append({"date": d.isoformat(), "block": sess["block"]})
+
+        date_lines = "\n".join(f"• **{d['date']}** {d['block'].capitalize()}" for d in nearby[:6])
+        await interaction.response.send_message(
+            f"📅 **Reschedule Session** (was {sess['date']})\n\n"
+            f"Suggested dates:\n{date_lines}\n\n"
+            f"Use `/session-reschedule` or the bot will poll your party for these dates.",
+            ephemeral=True,
+            view=_RescheduleQuickView(self.db, session_id, sess["guild_id"], nearby[:6]),
+        )
+
     @staticmethod
     def _extract_session_id(message) -> int | None:
         if message and message.embeds:
@@ -228,6 +287,65 @@ class SessionConfirmView(discord.ui.View):
                 except (IndexError, ValueError):
                     return None
         return None
+
+
+class _RescheduleQuickView(discord.ui.View):
+    """Ephemeral view for DM to pick dates and send poll."""
+
+    def __init__(self, db, session_id: int, guild_id: int, dates: list[dict]) -> None:
+        super().__init__(timeout=120)
+        self.db = db
+        self.session_id = session_id
+        self.guild_id = guild_id
+        self.dates = dates
+        self.selected: set[str] = set()
+
+    @discord.ui.button(label="Send Poll to Party", style=discord.ButtonStyle.green, emoji="📨")
+    async def send_poll(self, interaction: discord.Interaction, button: discord.ui.Button):
+        from bot.cogs.reschedule import create_and_send_poll
+
+        if not self.selected:
+            self.selected = {d["date"] for d in self.dates}
+        chosen = [d for d in self.dates if d["date"] in self.selected]
+        if not chosen:
+            await interaction.response.send_message("No dates selected.", ephemeral=True)
+            return
+
+        sess = await self.db.fetch_one(
+            "SELECT s.campaign_id FROM sessions s WHERE s.id = ?", (self.session_id,)
+        )
+        guild = next((g for g in interaction.client.guilds if g.id == self.guild_id), None)
+        if not guild or not sess:
+            await interaction.response.send_message("Could not find guild.", ephemeral=True)
+            return
+
+        config = await queries.get_guild_config(self.db, self.guild_id)
+        deadline_hours = 24
+        if config:
+            campaign = await self.db.fetch_one(
+                "SELECT reschedule_deadline_hours FROM campaigns WHERE id = ? AND guild_id = ?",
+                (sess["campaign_id"], self.guild_id),
+            )
+            if campaign and campaign["reschedule_deadline_hours"]:
+                deadline_hours = campaign["reschedule_deadline_hours"]
+
+        await create_and_send_poll(
+            self.db,
+            self.session_id,
+            self.guild_id,
+            interaction.user.id,
+            chosen,
+            deadline_hours,
+            guild,
+            sess["campaign_id"],
+        )
+        roster = await queries.get_roster(self.db, self.guild_id, sess["campaign_id"])
+        active_count = sum(1 for r in roster if r["status"] == "active")
+        await interaction.response.send_message(
+            f"📨 Reschedule poll sent to **{active_count} roster members**. "
+            f"Deadline: **{deadline_hours}h** from now.",
+            ephemeral=True,
+        )
 
 
 class RescheduleView(discord.ui.View):

@@ -208,3 +208,47 @@ async def test_evaluated_session_not_rechecked(db):
 
     await _session_confirm_check(bot)
     assert not members[DM_ID].send.called
+
+
+@pytest.mark.asyncio
+async def test_session_confirm_check_skips_rescheduling_session(db):
+    """Sessions with status='rescheduling' are not evaluated by quorum check."""
+    cid = await _setup(db, lead_time_days=7)
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
+    await db.execute("UPDATE campaigns SET rsvp_cutoff_hours=0 WHERE id=?", (cid,))
+    sid = await queries.create_session_row(db, cid, 1, yesterday.isoformat())
+    await db.execute("UPDATE sessions SET status = 'rescheduling' WHERE id = ?", (sid,))
+
+    members = {uid: _make_member(uid) for uid in (DM_ID, P1, P2, P3)}
+    guild = _make_guild(GUILD_ID, members)
+    bot = _make_bot(db, [guild])
+
+    await _session_confirm_check(bot)
+
+    row = await db.fetch_one("SELECT status, evaluated FROM sessions WHERE id=?", (sid,))
+    assert row["status"] == "rescheduling"
+    assert row["evaluated"] == 0
+    assert not members[DM_ID].send.called
+
+
+@pytest.mark.asyncio
+async def test_session_confirm_send_skips_session_with_active_poll(db):
+    """_session_confirm_send skips sessions that have an active reschedule poll."""
+    cid = await _setup(db, lead_time_days=7)
+    target = datetime.date.today() + datetime.timedelta(days=3)
+    sid = await queries.create_session_row(db, cid, 1, target.isoformat())
+    deadline = (
+        datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=24)
+    ).isoformat()
+    await queries.create_reschedule_poll(
+        db, sid, GUILD_ID, DM_ID, deadline, [{"date": "2026-12-22", "block": "evening"}]
+    )
+
+    members = {uid: _make_member(uid) for uid in (DM_ID, P1, P2, P3)}
+    guild = _make_guild(GUILD_ID, members)
+    bot = _make_bot(db, [guild])
+
+    await _session_confirm_send(bot)
+
+    confs = await queries.get_session_confirmations(db, sid)
+    assert len(confs) == 0
