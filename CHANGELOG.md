@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **DM-Initiated Reschedule** — campaign DMs can reschedule sessions via button
+  - Reschedule button on pre-session confirmation DM (campaign creators only)
+  - Per-date availability poll sent to roster members via DM
+  - Availability summary with quorum status for DM decision
+  - Extend deadline and cancel options for DM after poll results
+  - Configurable reschedule deadline per campaign (default 24h)
+  - `reschedule_polls`, `reschedule_poll_dates`, `reschedule_poll_responses` tables
+  - Session status `rescheduling` guards against quorum check interference
+
+### Fixed
+- Autopilot `sessions_completed` now auto-increments after quorum evaluation
+- Scheduler `_session_confirm_check` staggered to `:30` to avoid race with `:00` send
+
 - **Session Autopilot** — automated campaign session confirmation loop
   - Scheduler DMs roster members before each session for confirm/decline
   - Discord Event created only when quorum confirmed (no event spam)

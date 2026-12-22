@@ -1256,3 +1256,171 @@ async def get_pending_backfill_requests(
             (campaign_id,),
         )
     return [dict(r) for r in rows]
+
+
+# --- Reschedule polls ---
+
+
+async def create_reschedule_poll(
+    db: Database,
+    session_id: int,
+    guild_id: int,
+    initiated_by: int,
+    deadline: str,
+    dates: list[dict],
+) -> int:
+    cursor = await db.execute(
+        "INSERT INTO reschedule_polls (session_id, guild_id, initiated_by, deadline)"
+        " VALUES (?, ?, ?, ?)",
+        (session_id, guild_id, initiated_by, deadline),
+    )
+    poll_id = cursor.lastrowid
+    for d in dates:
+        await db.execute(
+            "INSERT INTO reschedule_poll_dates (poll_id, date, block) VALUES (?, ?, ?)",
+            (poll_id, d["date"], d["block"]),
+        )
+    return poll_id
+
+
+async def get_reschedule_poll(db: Database, poll_id: int, guild_id: int) -> dict | None:
+    row = await db.fetch_one(
+        "SELECT * FROM reschedule_polls WHERE id = ? AND guild_id = ?",
+        (poll_id, guild_id),
+    )
+    return dict(row) if row else None
+
+
+async def get_active_poll_for_session(
+    db: Database, session_id: int, guild_id: int
+) -> dict | None:
+    row = await db.fetch_one(
+        "SELECT * FROM reschedule_polls"
+        " WHERE session_id = ? AND guild_id = ? AND status = 'collecting'",
+        (session_id, guild_id),
+    )
+    return dict(row) if row else None
+
+
+async def record_poll_response(
+    db: Database,
+    poll_id: int,
+    user_id: int,
+    date: str,
+    available: bool,
+    guild_id: int,
+) -> bool:
+    poll = await get_reschedule_poll(db, poll_id, guild_id)
+    if not poll or poll["status"] != "collecting":
+        return False
+    import datetime as dt
+
+    now = dt.datetime.now(dt.UTC).isoformat()
+    await db.execute(
+        "INSERT OR REPLACE INTO reschedule_poll_responses"
+        " (poll_id, user_id, date, available, responded_at)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (poll_id, user_id, date, int(available), now),
+    )
+    return True
+
+
+async def get_poll_responses(db: Database, poll_id: int, guild_id: int) -> list[dict]:
+    rows = await db.fetch_all(
+        "SELECT r.* FROM reschedule_poll_responses r"
+        " JOIN reschedule_polls p ON r.poll_id = p.id"
+        " WHERE r.poll_id = ? AND p.guild_id = ?",
+        (poll_id, guild_id),
+    )
+    return [dict(r) for r in rows]
+
+
+async def get_poll_summary(
+    db: Database, poll_id: int, guild_id: int
+) -> dict[str, dict]:
+    dates_rows = await db.fetch_all(
+        "SELECT d.date FROM reschedule_poll_dates d"
+        " JOIN reschedule_polls p ON d.poll_id = p.id"
+        " WHERE d.poll_id = ? AND p.guild_id = ?",
+        (poll_id, guild_id),
+    )
+    result: dict[str, dict] = {}
+    for dr in dates_rows:
+        date_str = dr["date"]
+        responses = await db.fetch_all(
+            "SELECT r.user_id, r.available FROM reschedule_poll_responses r"
+            " JOIN reschedule_polls p ON r.poll_id = p.id"
+            " WHERE r.poll_id = ? AND r.date = ? AND p.guild_id = ?",
+            (poll_id, date_str, guild_id),
+        )
+        available_users = [r["user_id"] for r in responses if r["available"]]
+        result[date_str] = {
+            "available": len(available_users),
+            "total": len(responses),
+            "users": available_users,
+        }
+    return result
+
+
+async def resolve_poll(
+    db: Database, poll_id: int, guild_id: int, chosen_date: str
+) -> None:
+    poll = await get_reschedule_poll(db, poll_id, guild_id)
+    if not poll or poll["status"] not in ("collecting", "expired"):
+        return
+    await db.execute(
+        "UPDATE reschedule_polls SET status = 'resolved' WHERE id = ? AND guild_id = ?",
+        (poll_id, guild_id),
+    )
+    await db.execute(
+        "UPDATE sessions SET date = ?, status = 'scheduled', evaluated = 0 WHERE id = ?",
+        (chosen_date, poll["session_id"]),
+    )
+
+
+async def cancel_poll(db: Database, poll_id: int, guild_id: int) -> None:
+    poll = await get_reschedule_poll(db, poll_id, guild_id)
+    if not poll:
+        return
+    await db.execute(
+        "UPDATE reschedule_polls SET status = 'cancelled' WHERE id = ? AND guild_id = ?",
+        (poll_id, guild_id),
+    )
+    await db.execute(
+        "UPDATE sessions SET status = 'scheduled' WHERE id = ?",
+        (poll["session_id"],),
+    )
+
+
+async def extend_poll_deadline(
+    db: Database, poll_id: int, guild_id: int, hours: int
+) -> str:
+    import datetime as dt
+
+    poll = await get_reschedule_poll(db, poll_id, guild_id)
+    if not poll:
+        return ""
+    old_deadline = dt.datetime.fromisoformat(poll["deadline"])
+    new_deadline = old_deadline + dt.timedelta(hours=hours)
+    new_str = new_deadline.isoformat()
+    await db.execute(
+        "UPDATE reschedule_polls SET deadline = ?, status = 'collecting'"
+        " WHERE id = ? AND guild_id = ?",
+        (new_str, poll_id, guild_id),
+    )
+    return new_str
+
+
+async def get_expired_polls(db: Database, guild_id: int) -> list[dict]:
+    import datetime as dt
+
+    now = dt.datetime.now(dt.UTC).isoformat()
+    rows = await db.fetch_all(
+        "SELECT rp.*, s.campaign_id, c.creator_id, c.title, s.session_number"
+        " FROM reschedule_polls rp"
+        " JOIN sessions s ON rp.session_id = s.id"
+        " JOIN campaigns c ON s.campaign_id = c.id"
+        " WHERE rp.guild_id = ? AND rp.status = 'collecting' AND rp.deadline < ?",
+        (guild_id, now),
+    )
+    return [dict(r) for r in rows]
